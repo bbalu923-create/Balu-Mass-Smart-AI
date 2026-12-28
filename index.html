@@ -1,0 +1,275 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Balu Mass Smart AI</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#0b1020;color:#f4f6ff}
+header{padding:22px 18px;background:linear-gradient(120deg,#172554,#312e81)}
+header h1{margin:0;font-size:23px}
+header p{margin:7px 0 0;color:#c7d2fe;font-size:13px}
+main{padding:16px;max-width:850px;margin:auto}
+.nav{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-bottom:18px}
+.nav button{padding:12px 5px;border:1px solid #303a58;border-radius:12px;background:#151d32;color:#dce5ff;font-size:12px}
+.nav button.active{background:#4f46e5;color:white;border-color:#818cf8}
+.card{background:#151d32;border:1px solid #293653;border-radius:16px;padding:16px;margin-bottom:14px}
+h2{font-size:18px;margin:0 0 14px}
+h3{font-size:14px;color:#a5b4fc;margin:0 0 10px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.stat{background:#202b45;padding:14px;border-radius:12px}
+.stat small{color:#aab7d2}
+.stat strong{display:block;font-size:20px;margin-top:7px}
+input,select,textarea{width:100%;padding:12px;margin:6px 0 12px;background:#0c1428;color:white;border:1px solid #354363;border-radius:9px;font-size:14px}
+textarea{min-height:130px;resize:vertical}
+label{font-size:12px;color:#bac7e4}
+.primary{width:100%;padding:13px;background:#4f46e5;color:white;border:0;border-radius:10px;font-weight:bold;font-size:14px}
+.secondary{padding:9px 12px;background:#293653;color:white;border:1px solid #475879;border-radius:8px}
+.item{padding:12px 0;border-bottom:1px solid #303a58}
+.item:last-child{border:0}
+.muted{color:#9ba9c5;font-size:12px}
+.amount{color:#86efac;font-weight:bold}
+.danger{color:#fca5a5}
+.hidden{display:none}
+.notice{font-size:12px;line-height:1.6;color:#c4d0e8;background:#202b45;padding:12px;border-radius:10px}
+footer{text-align:center;color:#7583a2;font-size:11px;padding:20px}
+</style>
+</head>
+<body>
+<header>
+<h1>🚀 Balu Mass Smart AI</h1>
+<p>Your Personal & Office Management Assistant</p>
+</header>
+
+<main>
+<div class="nav">
+<button class="active" onclick="showTab('home',this)">🏠 Home</button>
+<button onclick="showTab('money',this)">💰 Money</button>
+<button onclick="showTab('roster',this)">📋 Roster</button>
+<button onclick="showTab('alerts',this)">🔔 Alerts</button>
+</div>
+
+<section id="home">
+<div class="card">
+<h2>Welcome, Balu!</h2>
+<p class="muted">Your smart management dashboard</p>
+<div class="stats">
+<div class="stat"><small>Money Lent</small><strong id="lentTotal">₹0</strong></div>
+<div class="stat"><small>Money Borrowed</small><strong id="borrowTotal">₹0</strong></div>
+<div class="stat"><small>Gold Loan</small><strong id="goldTotal">₹0</strong></div>
+<div class="stat"><small>Records</small><strong id="recordTotal">0</strong></div>
+</div>
+</div>
+<div class="card">
+<h3>QUICK ACCESS</h3>
+<p class="muted">Manage your money, daily roster and phone alerts from one place.</p>
+</div>
+</section>
+
+<section id="money" class="hidden">
+<div class="card">
+<h2>💰 Money Management</h2>
+<label>Record Type</label>
+<select id="type">
+<option value="lent">Money Lent – கொடுத்த பணம்</option>
+<option value="borrowed">Money Borrowed – வாங்கிய கடன்</option>
+<option value="gold">Gold Loan – தங்கக் கடன்</option>
+</select>
+<label>Person / Bank Name</label>
+<input id="person" placeholder="Enter person or bank name">
+<label>Amount (₹)</label>
+<input id="amount" type="number" min="1" placeholder="Enter amount">
+<label>Interest (% per year) – Optional</label>
+<input id="interest" type="number" min="0" step="0.1" placeholder="0">
+<label>Date</label>
+<input id="date" type="date">
+<label>Due Date</label>
+<input id="due" type="date">
+<button class="primary" onclick="addRecord()">+ Save Record</button>
+</div>
+
+<div class="card">
+<h2>Records & Repayments</h2>
+<div id="records"><p class="muted">No records yet.</p></div>
+</div>
+</section>
+
+<section id="roster" class="hidden">
+<div class="card">
+<h2>📋 Roster & Attendance</h2>
+<p class="muted">Paste your WhatsApp C1 / C2 daily roster below.</p>
+<label>Roster Date</label>
+<input type="date" id="rosterDate">
+<label>WhatsApp Roster Message</label>
+<textarea id="rosterText" placeholder="Paste your daily roster message here..."></textarea>
+<button class="primary" onclick="saveRoster()">Save Roster</button>
+</div>
+<div class="card">
+<h2>Saved Rosters</h2>
+<div id="rosterList"><p class="muted">No roster saved yet.</p></div>
+</div>
+</section>
+
+<section id="alerts" class="hidden">
+<div class="card">
+<h2>🔔 Smart Phone Assistant</h2>
+<div class="notice">
+<strong>Planned Android features</strong><br>
+• Missed call alerts<br>
+• WhatsApp notification reader<br>
+• Tamil voice reminders<br>
+• Important contact alerts
+</div>
+<p class="muted">இந்த Web Version-ல் Phone Notification access கிடையாது. Android App உருவாக்கும்போது தேவையான permissions மற்றும் native features சேர்ப்போம்.</p>
+</div>
+<div class="card">
+<h3>Reminder Demo</h3>
+<input id="reminder" placeholder="Enter a reminder">
+<button class="primary" onclick="addReminder()">Save Reminder</button>
+<div id="reminderList"></div>
+</div>
+</section>
+</main>
+
+<footer>Balu Mass Smart AI • Version 1.0</footer>
+
+<script>
+const getData=(key)=>JSON.parse(localStorage.getItem(key)||"[]");
+const putData=(key,data)=>localStorage.setItem(key,JSON.stringify(data));
+let records=getData("balu_money");
+let rosters=getData("balu_rosters");
+let reminders=getData("balu_reminders");
+
+function showTab(id,btn){
+document.querySelectorAll("main section").forEach(s=>s.classList.add("hidden"));
+document.getElementById(id).classList.remove("hidden");
+document.querySelectorAll(".nav button").forEach(b=>b.classList.remove("active"));
+btn.classList.add("active");
+}
+
+function money(n){return "₹"+Number(n||0).toLocaleString("en-IN")}
+
+function addRecord(){
+const type=document.getElementById("type").value;
+const person=document.getElementById("person").value.trim();
+const amount=Number(document.getElementById("amount").value);
+if(!person||amount<=0){alert("Enter name and valid amount");return}
+records.push({
+id:Date.now(),type,person,amount,paid:0,
+interest:Number(document.getElementById("interest").value)||0,
+date:document.getElementById("date").value,
+due:document.getElementById("due").value
+});
+putData("balu_money",records);
+document.getElementById("person").value="";
+document.getElementById("amount").value="";
+document.getElementById("interest").value="";
+render();
+alert("Record saved successfully!");
+}
+
+function addPayment(id){
+const r=records.find(x=>x.id===id);
+const value=Number(prompt("Enter repayment amount (₹):"));
+if(!value||value<=0)return;
+if(value>r.amount-r.paid){alert("Repayment is more than outstanding amount.");return}
+r.paid+=value;
+putData("balu_money",records);
+render();
+}
+
+function deleteRecord(id){
+if(!confirm("Delete this record?"))return;
+records=records.filter(x=>x.id!==id);
+putData("balu_money",records);
+render();
+}
+
+function render(){
+let lent=0,borrow=0,gold=0;
+records.forEach(r=>{
+let balance=r.amount-r.paid;
+if(r.type==="lent")lent+=balance;
+if(r.type==="borrowed")borrow+=balance;
+if(r.type==="gold")gold+=balance;
+});
+document.getElementById("lentTotal").textContent=money(lent);
+document.getElementById("borrowTotal").textContent=money(borrow);
+document.getElementById("goldTotal").textContent=money(gold);
+document.getElementById("recordTotal").textContent=records.length;
+
+document.getElementById("records").innerHTML=records.length?records.map(r=>`
+<div class="item">
+<strong>${escapeHTML(r.person)}</strong>
+<div class="muted">${r.type.toUpperCase()} • ${r.date||"Date not set"}</div>
+<div>Amount: ${money(r.amount)} | Paid: ${money(r.paid)}</div>
+<div class="amount">Balance: ${money(r.amount-r.paid)}</div>
+${r.due?`<div class="muted">Due: ${r.due}</div>`:""}
+${r.interest?`<div class="muted">Interest: ${r.interest}% yearly</div>`:""}
+<button class="secondary" onclick="addPayment(${r.id})">+ Repayment</button>
+<button class="secondary" onclick="deleteRecord(${r.id})">Delete</button>
+</div>`).join(""):'<p class="muted">No records yet.</p>';
+renderRosters();
+renderReminders();
+}
+
+function saveRoster(){
+const date=document.getElementById("rosterDate").value;
+const message=document.getElementById("rosterText").value.trim();
+if(!message){alert("Paste roster message first");return}
+rosters.unshift({id:Date.now(),date,message});
+putData("balu_rosters",rosters);
+document.getElementById("rosterText").value="";
+renderRosters();
+alert("Roster saved!");
+}
+
+function renderRosters(){
+document.getElementById("rosterList").innerHTML=rosters.length?rosters.map(r=>`
+<div class="item">
+<strong>${r.date||"Date not selected"}</strong>
+<p class="muted">${escapeHTML(r.message.slice(0,180))}${r.message.length>180?"...":""}</p>
+<button class="secondary" onclick="deleteRoster(${r.id})">Delete</button>
+</div>`).join(""):'<p class="muted">No roster saved yet.</p>';
+}
+
+function deleteRoster(id){
+if(!confirm("Delete this roster?"))return;
+rosters=rosters.filter(r=>r.id!==id);
+putData("balu_rosters",rosters);
+renderRosters();
+}
+
+function addReminder(){
+const value=document.getElementById("reminder").value.trim();
+if(!value){alert("Enter reminder");return}
+reminders.push({id:Date.now(),text:value});
+putData("balu_reminders",reminders);
+document.getElementById("reminder").value="";
+renderReminders();
+}
+
+function renderReminders(){
+document.getElementById("reminderList").innerHTML=reminders.map(r=>`
+<div class="item">${escapeHTML(r.text)}
+<button class="secondary" onclick="deleteReminder(${r.id})">Done</button></div>`).join("");
+}
+
+function deleteReminder(id){
+reminders=reminders.filter(r=>r.id!==id);
+putData("balu_reminders",reminders);
+renderReminders();
+}
+
+function escapeHTML(value){
+return String(value).replace(/[&<>"']/g,c=>({
+"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+}[c]));
+}
+
+render();
+</script>
+</body>
+</html>
