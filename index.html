@@ -114,6 +114,13 @@ footer{text-align:center;padding:20px;color:#7583a2;font-size:12px}
 
 <script>
 "use strict";
+window.addEventListener("error", function(event) {
+  const message = "App JavaScript error: " + (event.message || "Unknown error");
+  const status = document.getElementById("moneyStatus");
+  if (status) status.textContent = message;
+  const reminderStatus = document.getElementById("reminderStatus");
+  if (reminderStatus) reminderStatus.textContent = message;
+});
 const MONEY_KEY="balu_money", ROSTER_KEY="balu_rosters", REMINDER_KEY="balu_reminders";
 function read(k){try{const x=JSON.parse(localStorage.getItem(k)||"[]");return Array.isArray(x)?x:[]}catch(e){return []}}
 function write(k,v){localStorage.setItem(k,JSON.stringify(v))}
@@ -155,7 +162,7 @@ write(MONEY_KEY,records);clearForm();render();setStatus("moneyStatus","Record su
 function editRecord(id){const r=records.find(x=>String(x.id)===String(id));if(!r)return;editingId=r.id;$("type").value=r.type;toggleGold();$("person").value=r.person;$("amount").value=r.amount;if(r.type==="gold"){$("interest").value=r.interest??r.rate??0;$("date").value=r.date||r.start||"";$("due").value=r.due||""}else $("normalDate").value=r.date||today();$("cancelEdit").classList.remove("hidden");showTab("money");window.scrollTo({top:0,behavior:"smooth"});setStatus("moneyStatus","Editing "+r.person)}
 function paidTotal(r){return Math.max(Number(r.paid||0),r.payments.reduce((s,p)=>s+Number(p.amount||0),0))}
 function balance(r){return Math.max(0,Number(r.amount||0)-paidTotal(r))}
-function addPayment(id){const r=records.find(x=>String(x.id)===String(id));if(!r)return;const val=prompt("Repayment amount (₹):");if(val===null)return;const n=Number(val);if(!Number.isFinite(n)||n<=0){alert("சரியான தொகையை உள்ளிடுங்கள்.");return}if(n>balance(r)){alert("Repayment balance-ஐ விட அதிகமாக உள்ளது.");return}r.payments.push({amount:n,date:today()});r.paid=paidTotal(r)+n;write(MONEY_KEY,records);render();setStatus("moneyStatus","Repayment saved.")}
+function addPayment(id){const r=records.find(x=>String(x.id)===String(id));if(!r)return;const val=prompt("Repayment amount (₹):");if(val===null)return;const n=Number(val);if(!Number.isFinite(n)||n<=0){alert("சரியான தொகையை உள்ளிடுங்கள்.");return}if(n>balance(r)){alert("Repayment balance-ஐ விட அதிகமாக உள்ளது.");return}const alreadyPaid=paidTotal(r);r.payments.push({amount:n,date:today()});r.paid=alreadyPaid+n;write(MONEY_KEY,records);render();setStatus("moneyStatus","Repayment saved.")}
 function deleteRecord(id){const r=records.find(x=>String(x.id)===String(id));if(!r||!confirm("இந்த Record மற்றும் அதன் repayment history-ஐ Delete செய்யலாமா?"))return;records=records.filter(x=>String(x.id)!==String(id));write(MONEY_KEY,records);render()}
 function interestDays(r,days){return Number(r.amount||0)*Number(r.interest??r.rate??0)*Math.max(0,days)/36500}
 function goldDueInterest(r){return interestDays(r,dateDiff(r.date||r.start,r.due))}
@@ -188,5 +195,4 @@ async function testVoice(){if(!availableVoices.length)loadVoices();const g=$("vo
 async function enableNotifications(){if(!("Notification"in window)){setStatus("notificationStatus","இந்த Browser Notification support செய்யவில்லை.");return}try{const p=await Notification.requestPermission();setStatus("notificationStatus","Notification Permission: "+p)}catch(e){setStatus("notificationStatus","Permission error: "+e.message)}}
 async function notify(title,body){if(!("Notification"in window)||Notification.permission!=="granted")return false;try{if("serviceWorker"in navigator){const reg=await navigator.serviceWorker.getRegistration();if(reg){await reg.showNotification(title,{body,tag:"balu-"+Date.now()});return true}}new Notification(title,{body});return true}catch(e){return false}}
 async function testNotification(){if(!("Notification"in window)){setStatus("notificationStatus","Notification API not supported.");alert("இந்த Browser Notification support செய்யவில்லை.");return}if(Notification.permission!=="granted"){await enableNotifications()}if(Notification.permission!=="granted"){setStatus("notificationStatus","Permission not granted. Chrome Site Settings-ல் Allow செய்யுங்கள்.");return}const ok=await notify("Balu Mass Smart AI","Test notification is working.");setStatus("notificationStatus",ok?"Test notification sent.":"Notification display failed on this browser.")}
-async function deliverReminder(r,days,body){const tamil=`கவனம். ${r.person}. உங்கள் தங்கக் கடன் கட்ட வேண்டிய தேதி இன்னும் ${days} நாட்களில் வருகிறது. மறக்காமல் பணம் செலுத்துங்கள்.`;const n=await notify("Gold Loan Reminder",body);const v=await speakTamil(tamil);return {notification:n,voice:v}}
-async function checkDueAlerts(){const box=$("reminderStatus"),golds=records.filter(r=>r.type==="gold"&&r.due);if(!golds.length){box.textContent="Gold Loan record இல்லை. முதலில் Money பகுதியில் Gold Loan சேர்க்கவும்.";return}let results=[];for(
+async function deliverReminder(r,days,body){const tamil=`கவனம். ${r.person}. உங்கள் தங்கக் கடன் கட்ட வேண்டிய தேதி இன்னும் ${days} நாட்களில் வர
