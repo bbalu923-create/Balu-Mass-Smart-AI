@@ -1,554 +1,522 @@
 
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ta">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Balu Mass Smart AI V4</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Balu Mass Smart AI</title>
 <style>
+:root{--bg:#0b1020;--panel:#151d32;--panel2:#202b45;--text:#f4f7ff;--muted:#aab5ce;--blue:#4d8dff;--green:#22c58b;--red:#ff647c;--gold:#ffc857}
 *{box-sizing:border-box}
-body{margin:0;background:#0b1020;color:#f4f6ff;font-family:Arial,sans-serif}
-header{padding:22px 18px;background:linear-gradient(120deg,#172554,#312e81)}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,sans-serif}
+header{padding:20px 16px;background:linear-gradient(135deg,#172b52,#17203a)}
 header h1{margin:0;font-size:23px}
-header p{color:#c7d2fe}
-main{max-width:850px;margin:auto;padding:15px}
-.nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:15px}
+header p{margin:7px 0 0;color:#c3d3f5;font-size:13px}
+nav{display:flex;gap:7px;padding:10px;overflow-x:auto;background:#10182b;position:sticky;top:0;z-index:5}
+nav button{white-space:nowrap;border:0;border-radius:9px;padding:11px 14px;background:var(--panel2);color:white}
+nav button.active{background:var(--blue)}
+main{padding:14px;max-width:850px;margin:auto}
+.tab{display:none}.tab.active{display:block}
+.card{background:var(--panel);border:1px solid #293653;border-radius:14px;padding:15px;margin-bottom:13px}
+h2{font-size:19px;margin:3px 0 14px}
+h3{font-size:16px;margin:5px 0 12px}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 5px}
+input,select,textarea{width:100%;padding:12px;border-radius:9px;border:1px solid #354463;background:#0d1528;color:white;font-size:15px}
+textarea{min-height:100px;resize:vertical}
 button{cursor:pointer}
-button,.secondary{border:1px solid #394968;border-radius:10px;padding:12px;background:#202b45;color:white}
-.nav button{font-size:12px}
-.nav button.active,.primary{background:#4f46e5;color:white}
-.primary{width:100%;border:0;padding:14px;font-weight:bold;margin-top:8px}
-.card{background:#151d32;border:1px solid #293653;border-radius:15px;padding:15px;margin-bottom:14px}
-h2{font-size:19px;margin-top:0}
-label{display:block;color:#bac7e4;font-size:13px;margin-top:12px}
-input,select,textarea{width:100%;padding:13px;margin:6px 0;background:#0c1428;color:white;border:1px solid #354363;border-radius:9px;font-size:15px}
-textarea{min-height:110px}
-.hidden{display:none}
-.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.stat{background:#202b45;padding:13px;border-radius:10px}
-.stat small{color:#aab7d2}
-.stat strong{display:block;font-size:19px;margin-top:7px}
-.item{padding:13px 0;border-bottom:1px solid #303a58}
-.muted{color:#9ba9c5;font-size:12px;line-height:1.6}
-.green{color:#86efac;font-weight:bold}
-.yellow{color:#fbbf24}
-.notice{background:#202b45;padding:12px;border-radius:10px;line-height:1.7;font-size:13px}
-.calc{background:#202b45;padding:12px;border-radius:10px;line-height:1.9;margin-top:10px}
-.secondary{padding:9px 12px;margin:4px}
-.status{padding:12px;border-radius:9px;background:#202b45;margin-top:12px;font-size:13px;line-height:1.6;overflow-wrap:anywhere}
-footer{text-align:center;padding:20px;color:#7583a2;font-size:12px}
+.btn{border:0;border-radius:9px;padding:11px 14px;background:var(--blue);color:white;font-weight:bold;margin:5px 4px 3px 0}
+.btn.green{background:#138a65}.btn.red{background:#b83d55}.btn.gray{background:#46536e}.btn.gold{background:#9b741e}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.stat{background:var(--panel2);padding:13px;border-radius:11px}
+.stat small{display:block;color:var(--muted);margin-bottom:7px}
+.stat strong{font-size:19px;overflow-wrap:anywhere}
+.item{padding:13px;background:#10192d;border:1px solid #293653;border-radius:11px;margin:10px 0}
+.item p{margin:6px 0;color:#dce5fa;font-size:14px;overflow-wrap:anywhere}
+.muted{color:var(--muted);font-size:13px}
+.greenText{color:var(--green)}.redText{color:var(--red)}.goldText{color:var(--gold)}
+.hidden{display:none!important}
+.status{padding:11px;border-radius:9px;background:#202b45;margin:10px 0;font-size:14px;white-space:pre-wrap}
+hr{border:0;border-top:1px solid #34415c;margin:14px 0}
+@media(max-width:480px){.grid{grid-template-columns:1fr 1fr}.stat strong{font-size:16px}}
 </style>
 </head>
 <body>
 <header>
 <h1>🚀 Balu Mass Smart AI</h1>
-<p>Personal & Office Management Assistant • V4.0</p>
+<p>Your Personal & Office Management Assistant</p>
 </header>
-<main>
-<div class="nav">
-<button class="active" onclick="showTab('home',this)">🏠 Home</button>
-<button onclick="showTab('money',this)">💰 Money</button>
-<button onclick="showTab('roster',this)">📋 Roster</button>
-<button onclick="showTab('alerts',this)">🔔 Alerts</button>
-</div>
 
-<section id="home">
+<nav>
+<button class="active" data-tab="home" onclick="showTab('home',this)">Home</button>
+<button data-tab="money" onclick="showTab('money',this)">Money</button>
+<button data-tab="roster" onclick="showTab('roster',this)">Roster</button>
+<button data-tab="alerts" onclick="showTab('alerts',this)">Alerts</button>
+</nav>
+
+<main>
+<section id="home" class="tab active">
 <div class="card">
-<h2>Welcome, Balu!</h2>
-<div class="stats">
-<div class="stat"><small>Money Lent</small><strong id="lentTotal">₹0</strong></div>
-<div class="stat"><small>Money Borrowed</small><strong id="borrowTotal">₹0</strong></div>
-<div class="stat"><small>Gold Loan</small><strong id="goldTotal">₹0</strong></div>
-<div class="stat"><small>Records</small><strong id="recordTotal">0</strong></div>
+<h2>Dashboard</h2>
+<div class="grid">
+<div class="stat"><small>Gold Loan</small><strong id="homeGold">₹0</strong></div>
+<div class="stat"><small>Money Lent Balance</small><strong id="homeLent">₹0</strong></div>
+<div class="stat"><small>Money Borrowed Balance</small><strong id="homeBorrowed">₹0</strong></div>
+<div class="stat"><small>Total Records</small><strong id="homeRecords">0</strong></div>
 </div>
 </div>
 <div class="card">
-<h2>Gold Loan Due Dates</h2>
-<div id="dueAlerts">No upcoming due dates.</div>
+<h3>Gold Loan Due Reminders</h3>
+<div id="homeDue" class="muted">No Gold Loan records.</div>
+<button class="btn" onclick="showTab('money')">Open Money Management</button>
+</div>
+<div class="card">
+<h3>Quick Reminder</h3>
+<p class="muted">உங்கள் தனிப்பட்ட Reminder-ஐ இங்கே சேமிக்கலாம்.</p>
+<input id="quickReminder" placeholder="Reminder details">
+<label>Date</label>
+<input id="quickDate" type="date">
+<button class="btn green" onclick="addReminder()">Save Reminder</button>
+<div id="quickStatus" class="status">Ready</div>
+<div id="reminderList"></div>
 </div>
 </section>
 
-<section id="money" class="hidden">
+<section id="money" class="tab">
 <div class="card">
-<h2>💰 Money Management</h2>
+<h2>Money Management</h2>
 <label>Record Type</label>
 <select id="type" onchange="toggleGold()">
-<option value="lent">Money Lent – கொடுத்த பணம்</option>
-<option value="borrowed">Money Borrowed – வாங்கிய கடன்</option>
-<option value="gold">Gold Loan – தங்கக் கடன்</option>
+<option value="gold">Gold Loan</option>
+<option value="lent">Money Lent (கொடுத்த பணம்)</option>
+<option value="borrowed">Money Borrowed (வாங்கிய பணம்)</option>
 </select>
-<label>Person / Bank Name</label>
-<input id="person" placeholder="Enter name">
-<label>Principal Amount (₹)</label>
-<input id="amount" type="number" min="1" placeholder="Amount">
 
-<div id="goldFields" class="hidden">
-<label>Yearly Interest Rate (%)</label>
-<input id="interest" type="number" min="0" step="0.01" placeholder="Example: 12">
+<label>Person / Bank Name</label>
+<input id="person" placeholder="Person or Bank name">
+
+<label>Principal Amount (₹)</label>
+<input id="amount" type="number" min="0" step="0.01" placeholder="Amount">
+
+<div id="goldFields">
+<label>Annual Interest Rate (%)</label>
+<input id="rate" type="number" min="0" step="0.01" placeholder="Example: 12">
 <label>Loan Start Date</label>
-<input id="date" type="date">
-<label>Gold Loan Due Date</label>
+<input id="start" type="date">
+<label>Due Date</label>
 <input id="due" type="date">
-<div class="notice">Simple Interest: Principal × Rate × Days ÷ 36500. அசலுக்கு மட்டும் வட்டி.</div>
 </div>
-<div id="normalFields">
+
+<div id="normalFields" class="hidden">
 <label>Date</label>
-<input id="normalDate" type="date">
+<input id="recordDate" type="date">
 </div>
-<button class="primary" onclick="saveRecord()">Save Record</button>
-<button id="cancelEdit" class="secondary hidden" onclick="cancelEdit()">Cancel Edit</button>
+
+<button class="btn green" onclick="saveRecord()">Save Record</button>
+<button class="btn gray" onclick="clearForm()">Clear</button>
+<button class="btn gray hidden" id="cancelEdit" onclick="cancelEdit()">Cancel Edit</button>
+<div id="moneyStatus" class="status">Ready</div>
 </div>
+
 <div class="card">
-<h2>Records & Repayment</h2>
-<div id="records"></div>
+<h3>Gold Loan Interest Calculator</h3>
+<p class="muted">Yearly Simple Interest – Principal only. No compounding.</p>
+<div class="grid">
+<div class="stat"><small>Interest Till Today</small><strong id="interestToday">₹0.00</strong></div>
+<div class="stat"><small>Interest Till Due Date</small><strong id="interestDue">₹0.00</strong></div>
+</div>
+<div class="stat" style="margin-top:10px"><small>Expected Total at Due Date</small><strong id="expectedTotal">₹0.00</strong></div>
+</div>
+
+<div class="card">
+<h3>All Money Records</h3>
+<div id="moneyList"></div>
 </div>
 </section>
 
-<section id="roster" class="hidden">
+<section id="roster" class="tab">
 <div class="card">
-<h2>📋 Roster & Attendance</h2>
+<h2>Roster & Attendance</h2>
+<p class="muted">WhatsApp roster message-ஐ இங்கே Paste செய்து சேமிக்கலாம்.</p>
 <label>Roster Date</label>
-<input type="date" id="rosterDate">
-<label>WhatsApp Roster Message</label>
-<textarea id="rosterText" placeholder="Paste roster here"></textarea>
-<button class="primary" onclick="saveRoster()">Save Roster</button>
+<input id="rosterDate" type="date">
+<label>Roster Message</label>
+<textarea id="rosterText" placeholder="Paste WhatsApp roster message here..."></textarea>
+<button class="btn green" onclick="saveRoster()">Save Roster</button>
+<div id="rosterStatus" class="status">Ready</div>
 </div>
 <div class="card">
-<h2>Saved Rosters</h2>
+<h3>Saved Rosters</h3>
 <div id="rosterList"></div>
 </div>
 </section>
 
-<section id="alerts" class="hidden">
+<section id="alerts" class="tab">
 <div class="card">
-<h2>🔔 Smart Phone Assistant</h2>
-<div class="notice">
-• Missed Call Alerts – Android App feature<br>
-• WhatsApp Notification Reader – Android permission required<br>
-• Tamil Voice Reminders<br>
-• Gold Loan Reminders – 10, 5, 3 days before due date
-</div>
-<h2 style="margin-top:20px">🎙️ Voice Settings</h2>
-<label>Voice Type</label>
-<select id="voiceGender" onchange="updateVoiceList()">
-<option value="female">Female Voice – பெண் குரல்</option>
-<option value="male">Male Voice – ஆண் குரல்</option>
+<h2>Smart Alerts & Voice</h2>
+<p class="muted">Gold Loan reminders: due date-க்கு 10, 5, 3 நாட்களுக்கு முன்பு.</p>
+<button class="btn green" onclick="enableNotifications()">Enable Notifications</button>
+<button class="btn" onclick="testNotification()">Test Notification</button>
+<button class="btn gold" onclick="testVoice()">Test Voice</button>
+
+<label>Voice Preference</label>
+<select id="voicePreference" onchange="saveVoicePreference()">
+<option value="any">Available Tamil Voice</option>
+<option value="female">Female voice (if available)</option>
+<option value="male">Male voice (if available)</option>
 </select>
-<label>Available Device Voice</label>
-<select id="voiceChoice"></select>
-<button class="primary" onclick="testVoice()">▶ Test Voice</button>
-<div class="muted">கிடைக்கும் குரல்கள் உங்கள் Android / Chrome Voice Engine-ஐப் பொறுத்தது.</div>
-<div id="voiceStatus" class="status">Voice status: Ready</div>
-</div>
 
-<div class="card">
-<h2>🔔 Notification Settings</h2>
-<button class="primary" onclick="enableNotifications()">Enable Notifications</button>
-<button class="primary" onclick="testNotification()">Test Notification</button>
-<div id="notificationStatus" class="status">Notification status: Not checked</div>
-</div>
+<label>Available Device Voices</label>
+<select id="voiceSelect" onchange="saveSelectedVoice()">
+<option value="">Loading voices...</option>
+</select>
 
-<div class="card">
-<h2>Gold Loan Reminder Test</h2>
-<p class="muted">10 days • 5 days • 3 days before due date</p>
-<button class="primary" onclick="checkDueAlerts(true)">Check Due Reminders Now</button>
-<div id="reminderStatus" class="status">Ready to check.</div>
-</div>
-
-<div class="card">
-<h2>Personal Reminder</h2>
-<input id="reminder" placeholder="Enter reminder">
-<button class="primary" onclick="addReminder()">Save Reminder</button>
-<div id="reminderList"></div>
+<div id="voiceStatus" class="status">Voice status will appear here.</div>
+<hr>
+<h3>Gold Loan Reminder Check</h3>
+<button class="btn" onclick="checkDueAlerts()">Check Due Reminders</button>
+<button class="btn gold" onclick="testGoldReminder()">Test Gold Loan Reminder</button>
+<div id="reminderStatus" class="status">Ready</div>
+<div id="dueList"></div>
+<p class="muted">குறிப்பு: Website மூடப்பட்டிருந்தாலும் Reminder வர வேண்டுமெனில் பின்னர் Android Native App வசதி தேவைப்படும்.</p>
 </div>
 </section>
 </main>
-<footer>Balu Mass Smart AI • Version 4.0</footer>
 
 <script>
 "use strict";
 
-const read=k=>{
-try{return JSON.parse(localStorage.getItem(k)||"[]")}
-catch(e){return []}
-};
-const write=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+/* Existing storage keys – do not change */
+const MONEY_KEY = "balu_money";
+const ROSTER_KEY = "balu_rosters";
+const REMINDER_KEY = "balu_reminders";
 
-let records=read("balu_money");
-let rosters=read("balu_rosters");
-let reminders=read("balu_reminders");
-let editingId=null;
-let availableVoices=[];
+let records = read(MONEY_KEY, []);
+let rosters = read(ROSTER_KEY, []);
+let reminders = read(REMINDER_KEY, []);
+let editingId = null;
+let availableVoices = [];
 
-function money(n){
-return "₹"+Number(n||0).toLocaleString("en-IN",{
-minimumFractionDigits:2,maximumFractionDigits:2
-});
+function read(key, fallback) {
+  try {
+    const value = localStorage.getItem(key);
+    return value ? JSON.parse(value) : fallback;
+  } catch (e) {
+    return fallback;
+  }
 }
-function esc(v){
-return String(v??"").replace(/[&<>"']/g,c=>({
-"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
-}[c]));
+function write(key, value) {
+  localStorage.setItem(key, JSON.stringify(value));
 }
-function parseDate(s){
-if(!s)return null;
-const p=s.split("-").map(Number);
-if(p.length!==3)return null;
-const d=new Date(p[0],p[1]-1,p[2]);
-d.setHours(0,0,0,0);
-return d;
+function money(value) {
+  return "₹" + Number(value || 0).toLocaleString("en-IN", {
+    minimumFractionDigits: 2, maximumFractionDigits: 2
+  });
 }
-function today(){
-const d=new Date();
-return new Date(d.getFullYear(),d.getMonth(),d.getDate());
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, ch => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  })[ch]);
 }
-function dayCount(a,b){
-if(!a||!b)return 0;
-return Math.max(0,Math.round((b-a)/86400000));
+function todayDate() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 }
-function showTab(id,btn){
-document.querySelectorAll("main section").forEach(s=>s.classList.add("hidden"));
-document.getElementById(id).classList.remove("hidden");
-document.querySelectorAll(".nav button").forEach(b=>b.classList.remove("active"));
-btn.classList.add("active");
+function parseDate(value) {
+  if (!value) return null;
+  const parts = value.split("-").map(Number);
+  if (parts.length !== 3 || parts.some(n => !Number.isFinite(n))) return null;
+  return new Date(parts[0], parts[1]-1, parts[2], 12, 0, 0);
 }
-function toggleGold(){
-const g=document.getElementById("type").value==="gold";
-document.getElementById("goldFields").classList.toggle("hidden",!g);
-document.getElementById("normalFields").classList.toggle("hidden",g);
+function dateDiff(dateString) {
+  const target = parseDate(dateString);
+  const today = parseDate(todayDate());
+  if (!target || !today) return null;
+  return Math.round((target - today) / 86400000);
 }
-function clearForm(){
-["person","amount","interest","date","due","normalDate"].forEach(id=>{
-document.getElementById(id).value="";
-});
-document.getElementById("cancelEdit").classList.add("hidden");
+function showTab(name, button) {
+  document.querySelectorAll(".tab").forEach(el => el.classList.remove("active"));
+  document.getElementById(name).classList.add("active");
+  document.querySelectorAll("nav button").forEach(el => el.classList.remove("active"));
+  const selected = button || document.querySelector(`nav button[data-tab="${name}"]`);
+  if (selected) selected.classList.add("active");
+  if (name === "money") render();
+  if (name === "alerts") renderDueAlerts();
 }
-function cancelEdit(){editingId=null;clearForm()}
-function saveRecord(){
-const type=document.getElementById("type").value;
-const person=document.getElementById("person").value.trim();
-const amount=Number(document.getElementById("amount").value);
-const interest=Number(document.getElementById("interest").value)||0;
-const date=type==="gold"?document.getElementById("date").value:document.getElementById("normalDate").value;
-const due=type==="gold"?document.getElementById("due").value:"";
+function toggleGold() {
+  const isGold = document.getElementById("type").value === "gold";
+  document.getElementById("goldFields").classList.toggle("hidden", !isGold);
+  document.getElementById("normalFields").classList.toggle("hidden", isGold);
+}
+function newId() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2,8);
+}
+function saveRecord() {
+  const type = document.getElementById("type").value;
+  const person = document.getElementById("person").value.trim();
+  const amount = Number(document.getElementById("amount").value);
 
-if(!person||!Number.isFinite(amount)||amount<=0){
-alert("Enter a valid name and amount.");return;
-}
-if(type==="gold"){
-if(!date||!due||due<date){
-alert("Please check Loan Start Date and Due Date.");return;
-}
-if(interest<0){alert("Invalid interest rate.");return}
-}
-if(editingId){
-const r=records.find(x=>x.id===editingId);
-if(!r)return;
-Object.assign(r,{type,person,amount,interest,date,due});
-editingId=null;
-}else{
-records.push({id:Date.now(),type,person,amount,paid:0,interest,date,due,payments:[]});
-}
-write("balu_money",records);
-clearForm();render();
-alert("Record saved successfully.");
-}
-function editRecord(id){
-const r=records.find(x=>x.id===id);if(!r)return;
-editingId=id;
-document.getElementById("type").value=r.type;
-toggleGold();
-document.getElementById("person").value=r.person;
-document.getElementById("amount").value=r.amount;
-document.getElementById("interest").value=r.interest||"";
-if(r.type==="gold"){
-document.getElementById("date").value=r.date||"";
-document.getElementById("due").value=r.due||"";
-}else document.getElementById("normalDate").value=r.date||"";
-document.getElementById("cancelEdit").classList.remove("hidden");
-showTab("money",document.querySelectorAll(".nav button")[1]);
-window.scrollTo(0,0);
-}
-function addPayment(id){
-const r=records.find(x=>x.id===id);if(!r)return;
-const balance=Math.max(0,r.amount-(r.paid||0));
-const v=Number(prompt("Enter repayment amount (₹):"));
-if(!Number.isFinite(v)||v<=0)return;
-if(v>balance){alert("Repayment exceeds principal balance.");return}
-r.paid=(r.paid||0)+v;
-if(!Array.isArray(r.payments))r.payments=[];
-r.payments.push({amount:v,date:today().toISOString().slice(0,10)});
-write("balu_money",records);render();
-}
-function deleteRecord(id){
-if(!confirm("Delete this record and its payment history?"))return;
-records=records.filter(x=>x.id!==id);
-write("balu_money",records);render();
-}
-function interestDays(r,days){
-return r.amount*(r.interest||0)*days/36500;
-}
-function render(){
-let lent=0,borrow=0,gold=0;
-records.forEach(r=>{
-const bal=Math.max(0,r.amount-(r.paid||0));
-if(r.type==="lent")lent+=bal;
-if(r.type==="borrowed")borrow+=bal;
-if(r.type==="gold")gold+=bal;
-});
-document.getElementById("lentTotal").textContent=money(lent);
-document.getElementById("borrowTotal").textContent=money(borrow);
-document.getElementById("goldTotal").textContent=money(gold);
-document.getElementById("recordTotal").textContent=records.length;
+  if (!person || !Number.isFinite(amount) || amount <= 0) {
+    document.getElementById("moneyStatus").textContent = "Name and valid amount enter செய்யுங்கள்.";
+    return;
+  }
 
-document.getElementById("records").innerHTML=records.length?records.map(r=>{
-const bal=Math.max(0,r.amount-(r.paid||0));
-const goldRecord=r.type==="gold";
-const start=parseDate(r.date),due=parseDate(r.due);
-const days=goldRecord?dayCount(start,due):0;
-const todayDays=goldRecord?dayCount(start,today()):0;
-const dueInterest=goldRecord?interestDays(r,days):0;
-const todayInterest=goldRecord?interestDays(r,todayDays):0;
-return `<div class="item">
-<strong>${esc(r.person)}</strong>
-<div class="muted">${esc(r.type.toUpperCase())} • ${esc(r.date||"No date")}</div>
-<div>Principal: ${money(r.amount)} | Paid: ${money(r.paid)}</div>
-<div class="green">Principal Balance: ${money(bal)}</div>
-${goldRecord?`
-<div class="calc">
-<strong>Gold Loan Interest Details</strong><br>
-Yearly Interest Rate: ${Number(r.interest||0)}%<br>
-Loan Period: ${days} days<br>
-Interest Till Today: <b>${money(todayInterest)}</b><br>
-Interest Till Due Date: <b>${money(dueInterest)}</b><br>
-Expected Total at Due Date: <b>${money(bal+dueInterest)}</b><br>
-Due Date: <span class="yellow">${esc(r.due)}</span>
-</div>`:""}
-${r.payments?.length?`
-<details><summary>Repayment History (${r.payments.length})</summary>
-${r.payments.map(p=>`<div class="muted">${esc(p.date)} – ${money(p.amount)}</div>`).join("")}
-</details>`:""}
-<button class="secondary" onclick="addPayment(${r.id})">+ Repayment</button>
-<button class="secondary" onclick="editRecord(${r.id})">Edit</button>
-<button class="secondary" onclick="deleteRecord(${r.id})">Delete</button>
-</div>`;
-}).join(""):'<p class="muted">No records yet.</p>';
-renderRosters();renderReminders();renderDueAlerts();
-}
-function saveRoster(){
-const message=document.getElementById("rosterText").value.trim();
-if(!message){alert("Paste roster message first.");return}
-rosters.unshift({
-id:Date.now(),
-date:document.getElementById("rosterDate").value,
-message
-});
-write("balu_rosters",rosters);
-document.getElementById("rosterText").value="";
-renderRosters();alert("Roster saved.");
-}
-function renderRosters(){
-document.getElementById("rosterList").innerHTML=rosters.length?
-rosters.map(r=>`<div class="item"><b>${esc(r.date||"No date")}</b>
-<p class="muted">${esc(r.message.slice(0,200))}</p>
-<button class="secondary" onclick="deleteRoster(${r.id})">Delete</button></div>`).join("")
-:"<p class='muted'>No saved rosters.</p>";
-}
-function deleteRoster(id){
-if(!confirm("Delete this roster?"))return;
-rosters=rosters.filter(x=>x.id!==id);
-write("balu_rosters",rosters);renderRosters();
-}
-function addReminder(){
-const v=document.getElementById("reminder").value.trim();
-if(!v)return;
-reminders.push({id:Date.now(),text:v});
-write("balu_reminders",reminders);
-document.getElementById("reminder").value="";
-renderReminders();
-}
-function renderReminders(){
-document.getElementById("reminderList").innerHTML=reminders.map(r=>
-`<div class="item">${esc(r.text)}
-<button class="secondary" onclick="deleteReminder(${r.id})">Done</button></div>`
-).join("");
-}
-function deleteReminder(id){
-reminders=reminders.filter(x=>x.id!==id);
-write("balu_reminders",reminders);renderReminders();
-}
+  let record = {
+    id: editingId || newId(),
+    type, person, amount,
+    payments: editingId ? (records.find(r => r.id === editingId)?.payments || []) : [],
+    created: todayDate()
+  };
 
-/* VOICE SETTINGS */
-function loadVoices(){
-if(!("speechSynthesis" in window)){
-document.getElementById("voiceStatus").textContent="This browser has no speech synthesis support.";
-return;
-}
-availableVoices=speechSynthesis.getVoices()||[];
-updateVoiceList();
-}
-function updateVoiceList(){
-const gender=document.getElementById("voiceGender").value;
-const select=document.getElementById("voiceChoice");
-const old=select.value;
-select.innerHTML="";
-const tamil=availableVoices.filter(v=>v.lang.toLowerCase().startsWith("ta"));
-const pool=tamil.length?tamil:availableVoices;
-pool.forEach((v,i)=>{
-const opt=document.createElement("option");
-opt.value=String(availableVoices.indexOf(v));
-opt.textContent=v.name+" ("+v.lang+")";
-select.appendChild(opt);
-});
-if(!pool.length){
-const o=document.createElement("option");
-o.value="";o.textContent="No installed voices found";
-select.appendChild(o);
-document.getElementById("voiceStatus").textContent="No device voices found. Check Android Text-to-Speech settings.";
-return;
-}
-const preferred=pool.findIndex(v=>{
-const n=v.name.toLowerCase();
-return gender==="female"?/female|woman|girl|lekha|kalpana/.test(n):/male|man|boy/.test(n);
-});
-if(old!==""&&select.querySelector(`option[value="${old}"]`))select.value=old;
-else select.value=String(availableVoices.indexOf(pool[preferred>=0?preferred:0]));
-document.getElementById("voiceStatus").textContent=
-pool.length+" available voice(s). Choose one and press Test Voice.";
-}
-function selectedVoice(){
-const idx=Number(document.getElementById("voiceChoice").value);
-return availableVoices[idx]||null;
-}
-function speakTamil(message){
-return new Promise(resolve=>{
-if(!("speechSynthesis" in window)){
-document.getElementById("voiceStatus").textContent="Voice not supported in this browser.";
-resolve(false);return;
-}
-try{
-speechSynthesis.cancel();
-const utter=new SpeechSynthesisUtterance(message);
-const v=selectedVoice();
-if(v)utter.voice=v;
-utter.lang=v?v.lang:"ta-IN";
-utter.rate=0.92;
-utter.pitch=document.getElementById("voiceGender").value==="female"?1.08:0.92;
-utter.onend=()=>resolve(true);
-utter.onerror=e=>{
-document.getElementById("voiceStatus").textContent="Voice error: "+e.error;
-resolve(false);
-};
-document.getElementById("voiceStatus").textContent="Speaking...";
-speechSynthesis.speak(utter);
-}catch(e){
-document.getElementById("voiceStatus").textContent="Voice error: "+e.message;
-resolve(false);
-}
-});
-}
-async function testVoice(){
-const gender=document.getElementById("voiceGender").value;
-const msg=gender==="female"?
-"வணக்கம் பாலு. இது உங்கள் பெண் குரல் சோதனை. உங்கள் நினைவூட்டல் தயார்.":"வணக்கம் பாலு. இது உங்கள் ஆண் குரல் சோதனை. உங்கள் நினைவூட்டல் தயார்.";
-await speakTamil(msg);
-}
-if("speechSynthesis" in window){
-speechSynthesis.onvoiceschanged=loadVoices;
-setTimeout(loadVoices,500);
-}
+  if (type === "gold") {
+    const rate = Number(document.getElementById("rate").value);
+    const start = document.getElementById("start").value;
+    const due = document.getElementById("due").value;
+    if (!start || !due || !Number.isFinite(rate) || rate < 0) {
+      document.getElementById("moneyStatus").textContent = "Interest rate, Start Date, Due Date enter செய்யுங்கள்.";
+      return;
+    }
+    if (parseDate(due) < parseDate(start)) {
+      document.getElementById("moneyStatus").textContent = "Due Date, Start Date-க்கு முன்பாக இருக்கக்கூடாது.";
+      return;
+    }
+    record.rate = rate;
+    record.start = start;
+    record.due = due;
+  } else {
+    record.date = document.getElementById("recordDate").value || todayDate();
+  }
 
-/* NOTIFICATION */
-async function enableNotifications(){
-const box=document.getElementById("notificationStatus");
-if(!("Notification" in window)){
-box.textContent="இந்த Browser Notification வசதியை ஆதரிக்கவில்லை.";
-return;
+  if (editingId) {
+    records = records.map(r => r.id === editingId ? record : r);
+  } else {
+    records.push(record);
+  }
+  write(MONEY_KEY, records);
+  clearForm();
+  render();
+  document.getElementById("moneyStatus").textContent = "Record successfully saved.";
 }
-try{
-const p=await Notification.requestPermission();
-box.textContent="Notification Permission: "+p;
-}catch(e){box.textContent="Permission error: "+e.message}
+function clearForm() {
+  editingId = null;
+  ["person","amount","rate","start","due"].forEach(id => document.getElementById(id).value = "");
+  document.getElementById("recordDate").value = todayDate();
+  document.getElementById("type").value = "gold";
+  document.getElementById("cancelEdit").classList.add("hidden");
+  toggleGold();
 }
-async function testNotification(){
-const box=document.getElementById("notificationStatus");
-box.textContent="Notification test started...";
-try{
-if(!("Notification" in window)){
-box.textContent="Notification API not supported. In-page alert will be used.";
-alert("Test notification: Balu Mass Smart AI");
-return;
+function cancelEdit() {
+  clearForm();
+  document.getElementById("moneyStatus").textContent = "Edit cancelled.";
 }
-if(Notification.permission==="default"){
-const p=await Notification.requestPermission();
-if(p!=="granted"){
-box.textContent="Permission not granted: "+p;
-alert("Notification permission: "+p);
-return;
+function editRecord(id) {
+  const r = records.find(x => x.id === id);
+  if (!r) return;
+  editingId = id;
+  document.getElementById("type").value = r.type;
+  document.getElementById("person").value = r.person;
+  document.getElementById("amount").value = r.amount;
+  toggleGold();
+  if (r.type === "gold") {
+    document.getElementById("rate").value = r.rate;
+    document.getElementById("start").value = r.start;
+    document.getElementById("due").value = r.due;
+  } else {
+    document.getElementById("recordDate").value = r.date || todayDate();
+  }
+  document.getElementById("cancelEdit").classList.remove("hidden");
+  document.getElementById("moneyStatus").textContent = "Editing: " + r.person;
+  window.scrollTo({top:0,behavior:"smooth"});
 }
+function addPayment(id) {
+  const r = records.find(x => x.id === id);
+  if (!r) return;
+  const value = prompt("Repayment amount (₹):");
+  if (value === null) return;
+  const amount = Number(value);
+  if (!Number.isFinite(amount) || amount <= 0) {
+    alert("Valid amount enter செய்யுங்கள்.");
+    return;
+  }
+  r.payments = r.payments || [];
+  r.payments.push({amount, date:todayDate()});
+  write(MONEY_KEY, records);
+  render();
 }
-if(Notification.permission!=="granted"){
-box.textContent="Permission is "+Notification.permission+". Allow notifications in Chrome site settings.";
-alert("Notification permission is not granted.");
-return;
+function deleteRecord(id) {
+  const r = records.find(x => x.id === id);
+  if (!r || !confirm(`${r.person} record-ஐ delete செய்யலாமா?`)) return;
+  records = records.filter(x => x.id !== id);
+  write(MONEY_KEY, records);
+  render();
 }
-if("serviceWorker" in navigator){
-const reg=await navigator.serviceWorker.getRegistration();
-if(reg){
-await reg.showNotification("Balu Mass Smart AI",{
-body:"Test notification is working.",
-tag:"balu-test"
-});
-box.textContent="Notification sent through Service Worker.";
-return;
+function paidTotal(r) {
+  return (r.payments || []).reduce((sum,p) => sum + Number(p.amount || 0), 0);
 }
+function balance(r) {
+  return Math.max(0, Number(r.amount || 0) - paidTotal(r));
 }
-try{
-new Notification("Balu Mass Smart AI",{body:"Test notification is working."});
-box.textContent="Browser notification sent.";
-}catch(e){
-box.textContent="Browser notification failed: "+e.message+". Service Worker is required on Android Chrome.";
-alert("Notification API failed. Please check site permission.");
+function interestForDays(r, days) {
+  return Number(r.amount) * Number(r.rate) * Math.max(0,days) / 36500;
 }
-}catch(e){
-box.textContent="Notification error: "+e.message;
-alert("Notification error: "+e.message);
+function goldInterestToday(r) {
+  const days = dateDiff(r.start);
+  return interestForDays(r, Math.max(0, days === null ? 0 : days));
 }
+function goldInterestDue(r) {
+  const start = parseDate(r.start);
+  const due = parseDate(r.due);
+  if (!start || !due) return 0;
+  const days = Math.max(0, Math.round((due-start)/86400000));
+  return interestForDays(r, days);
+}
+function render() {
+  const list = document.getElementById("moneyList");
+  list.innerHTML = "";
+  let gold = 0, lent = 0, borrowed = 0;
+
+  records.forEach(r => {
+    const paid = paidTotal(r);
+    const bal = balance(r);
+    if (r.type === "gold") gold += Number(r.amount);
+    if (r.type === "lent") lent += bal;
+    if (r.type === "borrowed") borrowed += bal;
+
+    let detail = "";
+    if (r.type === "gold") {
+      const todayInterest = goldInterestToday(r);
+      const dueInterest = goldInterestDue(r);
+      detail = `
+        <p>Annual Interest: ${Number(r.rate)}%</p>
+        <p>Start: ${escapeHTML(r.start)} | Due: ${escapeHTML(r.due)}</p>
+        <p>Interest Till Today: <b>${money(todayInterest)}</b></p>
+        <p>Interest Till Due Date: <b>${money(dueInterest)}</b></p>
+        <p>Expected Total at Due Date: <b class="goldText">${money(Number(r.amount)+dueInterest)}</b></p>
+        <p>Due in: ${dateDiff(r.due)} days</p>`;
+    } else {
+      detail = `<p>Balance: <b>${money(bal)}</b></p>
+        <p>Repaid: ${money(paid)} | Date: ${escapeHTML(r.date || "")}</p>`;
+    }
+
+    const paymentHistory = (r.payments || []).map(p =>
+      `<p class="muted">Repayment: ${money(p.amount)} – ${escapeHTML(p.date)}</p>`
+    ).join("");
+
+    list.insertAdjacentHTML("beforeend", `
+      <div class="item">
+        <h3>${escapeHTML(r.person)} <span class="muted">(${escapeHTML(r.type)})</span></h3>
+        <p>Principal: <b>${money(r.amount)}</b></p>
+        ${detail}
+        ${paymentHistory}
+        <button class="btn" onclick="editRecord('${r.id}')">Edit</button>
+        <button class="btn green" onclick="addPayment('${r.id}')">Add Repayment</button>
+        <button class="btn red" onclick="deleteRecord('${r.id}')">Delete</button>
+      </div>`);
+  });
+
+  document.getElementById("homeGold").textContent = money(gold);
+  document.getElementById("homeLent").textContent = money(lent);
+  document.getElementById("homeBorrowed").textContent = money(borrowed);
+  document.getElementById("homeRecords").textContent = records.length;
+
+  const goldRecords = records.filter(r => r.type === "gold");
+  const todayInterest = goldRecords.reduce((s,r)=>s+goldInterestToday(r),0);
+  const dueInterest = goldRecords.reduce((s,r)=>s+goldInterestDue(r),0);
+  document.getElementById("interestToday").textContent = money(todayInterest);
+  document.getElementById("interestDue").textContent = money(dueInterest);
+  document.getElementById("expectedTotal").textContent =
+    money(goldRecords.reduce((s,r)=>s+Number(r.amount)+goldInterestDue(r),0));
+
+  const due = document.getElementById("homeDue");
+  due.innerHTML = goldRecords.length ? goldRecords.map(r =>
+    `<p>${escapeHTML(r.person)} – ${escapeHTML(r.due)} (${dateDiff(r.due)} days)</p>`
+  ).join("") : "No Gold Loan records.";
+}
+function saveRoster() {
+  const date = document.getElementById("rosterDate").value || todayDate();
+  const message = document.getElementById("rosterText").value.trim();
+  if (!message) {
+    document.getElementById("rosterStatus").textContent = "Roster message paste செய்யுங்கள்.";
+    return;
+  }
+  rosters.unshift({id:newId(),date,message});
+  write(ROSTER_KEY,rosters);
+  document.getElementById("rosterText").value = "";
+  document.getElementById("rosterStatus").textContent = "Roster saved successfully.";
+  renderRosters();
+}
+function renderRosters() {
+  const list = document.getElementById("rosterList");
+  list.innerHTML = "";
+  rosters.forEach(r => {
+    list.insertAdjacentHTML("beforeend",`
+      <div class="item">
+        <b>${escapeHTML(r.date)}</b>
+        <p>${escapeHTML(r.message).replace(/\n/g,"<br>")}</p>
+        <button class="btn red" onclick="deleteRoster('${r.id}')">Delete</button>
+      </div>`);
+  });
+}
+function deleteRoster(id) {
+  if (!confirm("இந்த Roster-ஐ delete செய்யலாமா?")) return;
+  rosters = rosters.filter(r=>r.id!==id);
+  write(ROSTER_KEY,rosters);
+  renderRosters();
+}
+function addReminder() {
+  const text = document.getElementById("quickReminder").value.trim();
+  const date = document.getElementById("quickDate").value;
+  if (!text || !date) {
+    document.getElementById("quickStatus").textContent = "Reminder details மற்றும் date enter செய்யுங்கள்.";
+    return;
+  }
+  reminders.push({id:newId(),text,date});
+  write(REMINDER_KEY,reminders);
+  document.getElementById("quickReminder").value = "";
+  document.getElementById("quickDate").value = "";
+  document.getElementById("quickStatus").textContent = "Reminder saved.";
+  renderReminders();
+}
+function renderReminders() {
+  const list = document.getElementById("reminderList");
+  list.innerHTML = "";
+  reminders.forEach(r => {
+    list.insertAdjacentHTML("beforeend",`
+      <div class="item">
+        <b>${escapeHTML(r.text)}</b>
+        <p>${escapeHTML(r.date)}</p>
+        <button class="btn red" onclick="deleteReminder('${r.id}')">Delete</button>
+      </div>`);
+  });
+}
+function deleteReminder(id) {
+  reminders = reminders.filter(r=>r.id!==id);
+  write(REMINDER_KEY,reminders);
+  renderReminders();
 }
 
-/* GOLD LOAN REMINDERS */
-async function checkDueAlerts(force=false){
-const box=document.getElementById("reminderStatus");
-box.textContent="Checking Gold Loan due dates...";
-const golds=records.filter(r=>r.type==="gold"&&r.due);
-if(!golds.length){
-box.textContent="No Gold Loan records found.";
-return;
+/* Notification and voice support */
+async function enableNotifications() {
+  if (!("Notification" in window)) {
+    setStatus("voiceStatus","இந்த Browser-ல் Notification support இல்லை.");
+    return;
+  }
+  try {
+    const permission = await Notification.requestPermission();
+    setStatus("voiceStatus",
+      permission === "granted" ? "Notification permission enabled." :
+      "Notification permission: " + permission);
+  } catch(e) {
+    setStatus("voiceStatus","Notification permission error: " + e.message);
+  }
 }
-let triggered=0,details=[];
-const todayString=today().getFullYear()+"-"+String(today().getMonth()+1).padStart(2,"0")+"-"+String(today().getDate()).padStart(2,"0");
-for(const r of golds){
-const due=parseDate(r.due);
-if(!due){details.push(r.person+": Invalid due date");continue}
-const days=Math.round((due-today())/86400000);
-if(![10,5,3].includes(days)){
-details.push(r.person+": "+days+" days remaining (no reminder day)");
-continue;
+function setStatus(id,message) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = message;
 }
-const key="balu_gold_v4_"+r.id+"_"+days+"_"+todayString;
-if(!force&&localStorage.getItem(key)){
-details.push(r.person+": reminder already sent today");
-continue;
-}
-localStorage.setItem(key,"1");
-triggered++;
-const msg=`${r.person}: Gold Loan due in ${days} days. Due date ${r.due}.`;
-details.push("REMINDER: "+msg);
-await deliverReminder(r,days,msg);
-}
-box.textContent=triggered?
-triggered+" reminder(s) triggered. "+details.join(" | "):
-"Check complete. "+details.join(" | ");
-}
-async function deliverReminder(r,days,msg){
-const text=`கவனம். ${r.person}. உங்கள் தங்கக் கடன் கட்ட வேண்டிய தேதி இன்னும் ${days} நாட்கள
+async function showNotification(title,message) {
+  if (!("Notification" in window)) {
+    setStatus("voiceStatus","Notification API not supported. In-page message மட்டும் காட்டப்படும்.");
+    return false;
+  }
+  if (Notification.permission !== "granted") {
+    setStatu
