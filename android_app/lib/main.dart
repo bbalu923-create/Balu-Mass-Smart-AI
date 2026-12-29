@@ -57,6 +57,8 @@ class _MainPageState extends State<MainPage> {
     'money': [], 'emi': [], 'office': [], 'reminders': [], 'repayments': []
   };
   final roster = TextEditingController();
+  List<Map<String, dynamic>> nativeAlerts = [];
+  static const MethodChannel _alertChannel = MethodChannel('com.balumass.smart/alerts');
 
   @override
   void initState() { super.initState(); _load(); }
@@ -75,6 +77,7 @@ class _MainPageState extends State<MainPage> {
         }
       } catch (_) {}
     }
+    await _loadNativeAlerts();
     if (mounted) setState(() => loading = false);
   }
 
@@ -151,6 +154,26 @@ class _MainPageState extends State<MainPage> {
       TextField(controller:detail,decoration:const InputDecoration(labelText:'விவரம்')),
       ListTile(title:Text(_date(when.toIso8601String())),trailing:const Icon(Icons.calendar_month),onTap:()async{final d=await _pick(when);if(d!=null)refresh(()=>when=d);}),
     ]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),FilledButton(onPressed:()async{if(title.text.trim().isEmpty)return;data['reminders']!.add({'title':title.text.trim(),'detail':detail.text,'date':when.toIso8601String(),'done':false});await _save();if(ctx.mounted)Navigator.pop(ctx);},child:const Text('Save'))])));
+  }
+
+  Future<void> _openAlertAccess() async {
+    try { await _alertChannel.invokeMethod('openAccess'); }
+    on PlatformException {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Android Notification Access settings திறக்க முடியவில்லை')));
+    }
+  }
+
+  Future<void> _loadNativeAlerts() async {
+    try {
+      final raw = await _alertChannel.invokeMethod<String>('getEvents');
+      final list = jsonDecode(raw ?? '[]') as List;
+      nativeAlerts = list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    } catch (_) { nativeAlerts = []; }
+  }
+
+  Future<void> _refreshNativeAlerts() async {
+    await _loadNativeAlerts();
+    if (mounted) setState(() {});
   }
 
   Future<void> _saveRoster() async {
@@ -270,6 +293,17 @@ class _MainPageState extends State<MainPage> {
 
   Widget _alerts()=>ListView(padding:const EdgeInsets.all(16),children:[
     const Text('Reminders & Alerts',style:TextStyle(fontSize:23,fontWeight:FontWeight.bold)),
+    Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Row(children: [Icon(Icons.notifications_active, color: Colors.cyan), SizedBox(width: 10), Expanded(child: Text('Missed Call & WhatsApp Voice Alerts', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)))]),
+      const SizedBox(height: 8),
+      const Text('Notification Access ON செய்தால் WhatsApp notification மற்றும் Android-ல் வரும் missed-call notification-ஐ கண்டறிந்து Tamil voice-ல் வாசிக்க முயலும். Message preview உங்கள் போனிலேயே சேமிக்கப்படும்.'),
+      const SizedBox(height: 12),
+      SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: _openAlertAccess, icon: const Icon(Icons.settings), label: const Text('Enable Notification Access'))),
+      OutlinedButton.icon(onPressed: _refreshNativeAlerts, icon: const Icon(Icons.refresh), label: const Text('Refresh Alert History')),
+      const SizedBox(height: 8),
+      Text('Saved alerts: \u0024{nativeAlerts.length}', style: const TextStyle(color: Colors.cyan)),
+      ...nativeAlerts.take(20).map((e) => ListTile(dense: true, leading: Icon(e['type'] == 'WhatsApp' ? Icons.chat : Icons.call_missed, color: Colors.cyan), title: Text('\u0024{e['type'] ?? 'Alert'}: \u0024{e['title'] ?? ''}'), subtitle: Text('\u0024{e['body'] ?? ''}', maxLines: 2, overflow: TextOverflow.ellipsis))),
+    ]))),
     FilledButton.icon(onPressed:_addReminder,icon:const Icon(Icons.add_alarm),label:const Text('Add Reminder')),
     ...data['reminders']!.map((e)=>Card(child:CheckboxListTile(value:e['done']==true,title:Text(e['title']),subtitle:Text(_date(e['date'])+' • '+(e['detail']??'')),onChanged:(v)async{e['done']=v??false;await _save();}))),
     if(data['reminders']!.isEmpty)const Padding(padding:EdgeInsets.all(20),child:Text('Reminder இல்லை')),
