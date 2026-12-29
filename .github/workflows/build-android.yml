@@ -1,4 +1,3 @@
-
 name: Build Balu Mass Smart AI APK
 
 on:
@@ -11,46 +10,46 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
-
       - name: Generate Android files
         working-directory: android_app
         run: flutter create --platforms=android --org com.balumass --project-name balu_mass_smart_ai .
-
       - name: Add call and WhatsApp notification listener
         working-directory: android_app
         shell: bash
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
-          sed -i 's#<application#<application android:usesCleartextTraffic="false"#' "$MANIFEST"
+          sed -i 's#<application#<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <application#' "$MANIFEST"
           sed -i 's#</application>#<service android:name=".BaluNotificationListener" android:label="Balu Mass Smart AI Alerts" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" android:exported="true"><intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter></service></application>#' "$MANIFEST"
           mkdir -p android/app/src/main/kotlin/com/balumass/balu_mass_smart_ai
           cat > android/app/src/main/kotlin/com/balumass/balu_mass_smart_ai/MainActivity.kt <<'EOF'
           package com.balumass.balu_mass_smart_ai
+          import android.Manifest
           import android.content.Intent
+          import android.content.pm.PackageManager
+          import android.os.Build
           import android.provider.Settings
           import io.flutter.embedding.android.FlutterActivity
           import io.flutter.embedding.engine.FlutterEngine
           import io.flutter.plugin.common.MethodChannel
-          import org.json.JSONArray
           class MainActivity : FlutterActivity() {
               private val channel = "com.balumass.smart/alerts"
               override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
                   super.configureFlutterEngine(flutterEngine)
+                  if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                      requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7001)
+                  }
                   MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channel).setMethodCallHandler { call, result ->
                       when (call.method) {
                           "openAccess" -> {
@@ -75,6 +74,10 @@ jobs:
           package com.balumass.balu_mass_smart_ai
 
           import android.app.Notification
+          import android.app.NotificationChannel
+          import android.app.NotificationManager
+          import android.content.Context
+          import android.os.Build
           import android.service.notification.NotificationListenerService
           import android.service.notification.StatusBarNotification
           import android.speech.tts.TextToSpeech
@@ -84,24 +87,74 @@ jobs:
 
           class BaluNotificationListener : NotificationListenerService() {
               private var speaker: TextToSpeech? = null
+              private var ttsReady = false
+              private val pendingSpeech = mutableListOf<String>()
+              private val channelId = "balu_instant_alerts"
+
               override fun onCreate() {
                   super.onCreate()
+                  createAlertChannel()
                   speaker = TextToSpeech(this) { status ->
-                      if (status == TextToSpeech.SUCCESS) speaker?.language = Locale("ta", "IN")
+                      if (status == TextToSpeech.SUCCESS) {
+                          val tamil = speaker?.setLanguage(Locale("ta", "IN")) ?: TextToSpeech.LANG_NOT_SUPPORTED
+                          ttsReady = tamil >= TextToSpeech.LANG_AVAILABLE
+                          if (!ttsReady) speaker?.language = Locale.getDefault()
+                          if (ttsReady || speaker?.language != null) {
+                              pendingSpeech.toList().forEach { speakNow(it) }
+                              pendingSpeech.clear()
+                          }
+                      }
                   }
               }
+
+              private fun createAlertChannel() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      val channel = NotificationChannel(channelId, "Balu instant WhatsApp and call alerts", NotificationManager.IMPORTANCE_HIGH)
+                      channel.description = "Immediate pop-up alerts from supported notifications"
+                      channel.lockscreenVisibility = Notification.VISIBILITY_PRIVATE
+                      getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+                  }
+              }
+
+              private fun speakNow(message: String) {
+                  speaker?.speak(message, TextToSpeech.QUEUE_ADD, null, "balu_" + System.currentTimeMillis())
+              }
+
+              private fun alertImmediately(kind: String, title: String, body: String, spoken: String) {
+                  val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                  val notification = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      Notification.Builder(this, channelId)
+                  } else {
+                      @Suppress("DEPRECATION")
+                      Notification.Builder(this)
+                  }
+                  notification.setSmallIcon(android.R.drawable.ic_dialog_info)
+                      .setContentTitle(if (title.isBlank()) kind else "$kind • $title")
+                      .setContentText(body.ifBlank { "புதிய அறிவிப்பு வந்துள்ளது" })
+                      .setStyle(Notification.BigTextStyle().bigText(body.ifBlank { spoken }))
+                      .setAutoCancel(true)
+                      .setCategory(Notification.CATEGORY_MESSAGE)
+                      .setPriority(Notification.PRIORITY_MAX)
+                  manager.notify((System.currentTimeMillis() % Int.MAX_VALUE).toInt(), notification.build())
+                  if (speaker == null) pendingSpeech.add(spoken)
+                  else if (speaker?.isSpeaking == true) pendingSpeech.add(spoken)
+                  else if (ttsReady || speaker != null) speakNow(spoken)
+              }
+
               override fun onNotificationPosted(sbn: StatusBarNotification) {
                   val pkg = sbn.packageName ?: return
                   val extras = sbn.notification.extras ?: return
                   val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
-                  val body = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
+                  val body = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()?.trim()
+                      ?.takeIf { it.isNotBlank() }
+                      ?: extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
                   if (title.isBlank() && body.isBlank()) return
                   val isWhatsApp = pkg == "com.whatsapp" || pkg == "com.whatsapp.w4b"
                   val isCall = (pkg.contains("dialer") || pkg.contains("phone") || pkg.contains("incall")) &&
                       (title + " " + body).lowercase().let { it.contains("missed") || it.contains("தவற") }
                   if (!isWhatsApp && !isCall) return
                   val kind = if (isWhatsApp) "WhatsApp" else "Missed Call"
-                  val line = if (isWhatsApp) "WhatsApp message. $title. $body" else "தவறிய அழைப்பு. $title. $body"
+                  val spoken = if (isWhatsApp) "WhatsApp message. $title. $body" else "தவறிய அழைப்பு. $title. $body"
                   val prefs = getSharedPreferences("balu_alerts", MODE_PRIVATE)
                   val old = try { JSONArray(prefs.getString("events", "[]")) } catch (_: Exception) { JSONArray() }
                   val item = JSONObject().put("type", kind).put("title", title).put("body", body)
@@ -109,8 +162,9 @@ jobs:
                   val next = JSONArray().put(item)
                   for (i in 0 until minOf(old.length(), 49)) next.put(old.getJSONObject(i))
                   prefs.edit().putString("events", next.toString()).apply()
-                  speaker?.speak(line, TextToSpeech.QUEUE_ADD, null, "balu_" + System.currentTimeMillis())
+                  alertImmediately(kind, title, body, spoken)
               }
+
               override fun onDestroy() {
                   speaker?.stop()
                   speaker?.shutdown()
@@ -119,15 +173,12 @@ jobs:
               }
           }
           EOF
-
       - name: Get packages
         working-directory: android_app
         run: flutter pub get
-
       - name: Build APK
         working-directory: android_app
         run: flutter build apk --release
-
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
