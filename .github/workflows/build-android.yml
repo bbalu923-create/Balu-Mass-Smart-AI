@@ -31,6 +31,63 @@ jobs:
         working-directory: android_app
         run: flutter create --platforms=android --org com.balumass --project-name balu_mass_smart_ai .
 
+      - name: Add call and WhatsApp notification listener
+        working-directory: android_app
+        shell: bash
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          sed -i 's#<application#<application android:usesCleartextTraffic="false"#' "$MANIFEST"
+          sed -i 's#</application>#<service android:name=".BaluNotificationListener" android:label="Balu Mass Smart AI Alerts" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" android:exported="true"><intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter></service></application>#' "$MANIFEST"
+          mkdir -p android/app/src/main/kotlin/com/balumass/balu_mass_smart_ai
+          cat > android/app/src/main/kotlin/com/balumass/balu_mass_smart_ai/BaluNotificationListener.kt <<'EOF'
+          package com.balumass.balu_mass_smart_ai
+
+          import android.app.Notification
+          import android.service.notification.NotificationListenerService
+          import android.service.notification.StatusBarNotification
+          import android.speech.tts.TextToSpeech
+          import java.util.Locale
+          import org.json.JSONArray
+          import org.json.JSONObject
+
+          class BaluNotificationListener : NotificationListenerService() {
+              private var speaker: TextToSpeech? = null
+              override fun onCreate() {
+                  super.onCreate()
+                  speaker = TextToSpeech(this) { status ->
+                      if (status == TextToSpeech.SUCCESS) speaker?.language = Locale("ta", "IN")
+                  }
+              }
+              override fun onNotificationPosted(sbn: StatusBarNotification) {
+                  val pkg = sbn.packageName ?: return
+                  val extras = sbn.notification.extras ?: return
+                  val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
+                  val body = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
+                  if (title.isBlank() && body.isBlank()) return
+                  val isWhatsApp = pkg == "com.whatsapp" || pkg == "com.whatsapp.w4b"
+                  val isCall = (pkg.contains("dialer") || pkg.contains("phone") || pkg.contains("incall")) &&
+                      (title + " " + body).lowercase().let { it.contains("missed") || it.contains("தவற") }
+                  if (!isWhatsApp && !isCall) return
+                  val kind = if (isWhatsApp) "WhatsApp" else "Missed Call"
+                  val line = if (isWhatsApp) "WhatsApp message. $title. $body" else "தவறிய அழைப்பு. $title. $body"
+                  val prefs = getSharedPreferences("balu_alerts", MODE_PRIVATE)
+                  val old = try { JSONArray(prefs.getString("events", "[]")) } catch (_: Exception) { JSONArray() }
+                  val item = JSONObject().put("type", kind).put("title", title).put("body", body)
+                      .put("time", System.currentTimeMillis())
+                  val next = JSONArray().put(item)
+                  for (i in 0 until minOf(old.length(), 49)) next.put(old.getJSONObject(i))
+                  prefs.edit().putString("events", next.toString()).apply()
+                  speaker?.speak(line, TextToSpeech.QUEUE_ADD, null, "balu_" + System.currentTimeMillis())
+              }
+              override fun onDestroy() {
+                  speaker?.stop()
+                  speaker?.shutdown()
+                  speaker = null
+                  super.onDestroy()
+              }
+          }
+          EOF
+
       - name: Get packages
         working-directory: android_app
         run: flutter pub get
