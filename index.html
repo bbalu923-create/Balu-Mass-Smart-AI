@@ -11,56 +11,61 @@
 *{box-sizing:border-box}
 body{
  margin:0;background:#101827;color:#f4f7ff;
- font-family:Arial,sans-serif;padding-bottom:75px
+ font-family:Arial,sans-serif;padding-bottom:85px
 }
 header{
  background:#172438;padding:20px;
  position:sticky;top:0;z-index:5;
  border-bottom:1px solid #34445d
 }
-header h2{margin:0;color:#64d9ff}
-header p{margin:6px 0 0;color:#a9b9cc;font-size:13px}
+header h2{margin:0;color:#64d9ff;font-size:25px}
+header p{margin:7px 0 0;color:#a9b9cc;font-size:13px}
 main{padding:16px;max-width:700px;margin:auto}
 .page{display:none}
 .page.active{display:block}
 h3{color:#64d9ff}
 .card{
  background:#1b2a40;border:1px solid #344761;
- border-radius:14px;padding:16px;margin-bottom:13px
+ border-radius:16px;padding:18px;margin-bottom:14px
 }
-.grid{
- display:grid;grid-template-columns:1fr 1fr;gap:12px
-}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .menu{
- text-align:left;min-height:100px;cursor:pointer;
+ text-align:left;min-height:115px;cursor:pointer;
  color:white;background:#1b2a40;
- border:1px solid #344761;border-radius:14px;
- padding:16px;font-size:16px
+ border:1px solid #344761;border-radius:15px;
+ padding:16px;font-size:16px;font-weight:bold
 }
-.menu span{display:block;font-size:27px;margin-bottom:10px}
+.menu span{display:block;font-size:29px;margin-bottom:12px}
 button{
- cursor:pointer;border:0;border-radius:9px;
+ cursor:pointer;border:0;border-radius:10px;
  padding:12px 16px;background:#168bdb;
  color:white;font-weight:bold;font-size:14px
 }
 button:active{opacity:.7}
 .secondary{background:#40516b}
 .danger{background:#c43d50}
+.success{background:#168b68}
 input,select,textarea{
- width:100%;padding:13px;margin:7px 0 14px;
+ width:100%;padding:14px;margin:8px 0 15px;
  background:#101827;color:white;
- border:1px solid #40516b;border-radius:8px;
+ border:1px solid #40516b;border-radius:10px;
  font-size:15px
 }
-label{font-size:13px;color:#b8c9dc}
-.stat{font-size:23px;font-weight:bold;margin-top:8px}
+label{font-size:14px;color:#b8c9dc}
+.stat{font-size:24px;font-weight:bold;margin-top:8px}
 .small{font-size:12px;color:#aabbd0}
 .item{
- padding:12px 0;border-bottom:1px solid #344761
+ padding:14px 0;border-bottom:1px solid #344761;
+ overflow-wrap:anywhere
 }
 .item:last-child{border:0}
-.actions{display:flex;gap:8px;margin-top:9px}
-.actions button{padding:8px 12px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.actions button{padding:9px 12px}
+.result{
+ background:#101827;padding:14px;border-radius:10px;
+ margin:9px 0;border:1px solid #344761
+}
+.result strong{color:#64d9ff}
 nav{
  position:fixed;bottom:0;left:0;right:0;
  background:#172438;border-top:1px solid #344761;
@@ -69,10 +74,14 @@ nav{
 }
 nav button{
  background:transparent;color:#b9c9dc;
- padding:8px 5px;font-size:12px
+ padding:8px 5px;font-size:12px;flex:1
 }
 nav button.active{color:#64d9ff}
-#message{color:#6de2a3;margin:10px 0}
+.notice{
+ padding:12px;border-radius:9px;
+ background:#283b53;margin:10px 0;
+ font-size:13px
+}
 </style>
 </head>
 
@@ -88,6 +97,7 @@ nav button.active{color:#64d9ff}
 <!-- HOME -->
 <section id="home" class="page active">
  <h3>வணக்கம் Balu! 👋</h3>
+
  <div class="card">
   <div class="small">BALU MASS SMART AI</div>
   <h2>உங்கள் Smart Assistant</h2>
@@ -104,7 +114,7 @@ nav button.active{color:#64d9ff}
    <div class="stat" id="borrowTotal">₹0</div>
   </div>
   <div class="card">
-   <div class="small">Gold Loan</div>
+   <div class="small">Gold Loan Balance</div>
    <div class="stat" id="goldTotal">₹0</div>
   </div>
   <div class="card">
@@ -133,22 +143,24 @@ nav button.active{color:#64d9ff}
 <!-- MONEY -->
 <section id="money" class="page">
  <h3>💰 Money Management</h3>
+
  <div class="card">
+  <h3>Money Entry</h3>
+
   <label>Money Type</label>
   <select id="moneyType">
    <option value="lent">கொடுத்த கடன்</option>
    <option value="borrowed">வாங்கிய கடன்</option>
-   <option value="gold">Gold Loan</option>
   </select>
 
-  <label>Name / Bank Name</label>
-  <input id="moneyName" placeholder="பெயர் அல்லது வங்கி பெயர்">
+  <label>Name</label>
+  <input id="moneyName" placeholder="பெயர்">
 
-  <label>Principal Amount (₹)</label>
+  <label>Amount (₹)</label>
   <input id="moneyAmount" type="number" min="0" placeholder="Amount">
 
   <label>Interest Rate (% yearly)</label>
-  <input id="moneyInterest" type="number" min="0" placeholder="0">
+  <input id="moneyInterest" type="number" min="0" step="0.01" value="0">
 
   <label>Date</label>
   <input id="moneyDate" type="date">
@@ -161,17 +173,44 @@ nav button.active{color:#64d9ff}
 
  <h3>Money History</h3>
  <div id="moneyList" class="card"></div>
+
+ <h3>🪙 Gold Loan Calculator</h3>
+
+ <div class="card">
+  <p class="small">Simple Interest Only – Compound Interest இல்லை.</p>
+
+  <label>Bank / Loan Name</label>
+  <input id="goldName" placeholder="Example: IOB Gold Loan">
+
+  <label>Principal Amount (₹)</label>
+  <input id="goldPrincipal" type="number" min="1" placeholder="Loan amount">
+
+  <label>Yearly Interest Rate (%)</label>
+  <input id="goldRate" type="number" min="0" step="0.01" placeholder="Example: 9">
+
+  <label>Loan Start Date</label>
+  <input id="goldDate" type="date">
+
+  <label>Already Paid Amount (₹)</label>
+  <input id="goldPaid" type="number" min="0" value="0">
+
+  <button onclick="addGold()">Save Gold Loan</button>
+ </div>
+
+ <div id="goldList" class="card"></div>
 </section>
 
 <!-- OFFICE -->
 <section id="office" class="page">
  <h3>🏢 Office Management</h3>
+
  <div class="card">
   <h3>CMRL Office Assistant</h3>
-  <p>Corridor C1 / C2 office management</p>
+  <p>Corridor C1 / C2 Office Management</p>
   <button onclick="showPage('roster')">📋 Roster Management</button>
   <button class="secondary" onclick="showPage('planner')">📝 Daily Work Planner</button>
  </div>
+
  <div class="card">
   <h3>Office Notes</h3>
   <textarea id="officeNote" placeholder="Office notes எழுதுங்கள்"></textarea>
@@ -182,59 +221,83 @@ nav button.active{color:#64d9ff}
 <!-- ROSTER -->
 <section id="roster" class="page">
  <h3>📋 Roster Management</h3>
+
  <div class="card">
   <label>Roster Date</label>
   <input type="date" id="rosterDate">
+
   <label>Corridor</label>
   <select id="corridor">
-   <option>C1</option><option>C2</option>
+   <option>C1</option>
+   <option>C2</option>
   </select>
+
   <label>WhatsApp Roster Message</label>
-  <textarea id="rosterText" rows="8"
-   placeholder="Paste your WhatsApp roster here"></textarea>
+  <textarea id="rosterText" rows="9"
+   placeholder="Paste WhatsApp roster here"></textarea>
+
   <button onclick="saveRoster()">Save Roster</button>
  </div>
+
  <div id="rosterList" class="card"></div>
 </section>
 
 <!-- PLANNER -->
 <section id="planner" class="page">
  <h3>📝 Daily Work Planner</h3>
+
  <div class="card">
   <label>Task</label>
   <input id="taskName" placeholder="Enter work">
+
   <label>Date</label>
-  <input id="taskDate" type="date">
+  <input type="date" id="taskDate">
+
   <button onclick="addTask()">Save Task</button>
  </div>
+
  <div id="taskList" class="card"></div>
 </section>
 
 <!-- EMI -->
 <section id="emi" class="page">
  <h3>📅 EMI Management</h3>
+
  <div class="card">
   <label>Loan / Bill Name</label>
   <input id="emiName" placeholder="Bank EMI">
+
   <label>Amount (₹)</label>
-  <input id="emiAmount" type="number" min="0">
+  <input id="emiAmount" type="number" min="1">
+
   <label>Due Date</label>
   <input id="emiDate" type="date">
+
   <button onclick="addEmi()">Save EMI</button>
  </div>
+
+ <h3>EMI History</h3>
  <div id="emiList" class="card"></div>
 </section>
 
 <!-- REMINDERS -->
 <section id="reminders" class="page">
  <h3>🔔 Reminders</h3>
+
  <div class="card">
   <label>Reminder</label>
   <input id="reminderName" placeholder="Reminder details">
+
   <label>Date</label>
   <input id="reminderDate" type="date">
+
   <button onclick="addReminder()">Save Reminder</button>
  </div>
+
+ <h3>EMI Alerts</h3>
+ <div id="emiAlerts" class="card"></div>
+
+ <h3>My Reminders</h3>
  <div id="reminderList" class="card"></div>
 </section>
 
@@ -252,183 +315,444 @@ nav button.active{color:#64d9ff}
 const KEY='balu_mass_smart_ai_v1';
 
 let data={
- money:[],emi:[],tasks:[],reminders:[],rosters:[],
+ money:[],
+ emi:[],
+ tasks:[],
+ reminders:[],
+ rosters:[],
+ goldLoans:[],
  officeNote:''
 };
 
+// SAFE DATA LOADING
 function load(){
  try{
   const saved=localStorage.getItem(KEY);
-  if(saved)data={...data,...JSON.parse(saved)};
- }catch(e){console.error(e)}
+  if(saved){
+   const old=JSON.parse(saved);
+   data={...data,...old};
+  }
+ }catch(e){
+  alert('Data loading error. Please check browser storage.');
+ }
  renderAll();
 }
 
 function save(){
- localStorage.setItem(KEY,JSON.stringify(data));
- renderAll();
+ try{
+  localStorage.setItem(KEY,JSON.stringify(data));
+  renderAll();
+ }catch(e){
+  alert('Unable to save data. Check browser storage.');
+ }
 }
 
-function safe(value){
- return String(value??'').replace(/[&<>"']/g,c=>({
+function safe(v){
+ return String(v??'').replace(/[&<>"']/g,c=>({
   '&':'&amp;','<':'&lt;','>':'&gt;',
   '"':'&quot;',"'":'&#39;'
  }[c]));
 }
 
 function money(n){
- return '₹'+Number(n||0).toLocaleString('en-IN');
+ return '₹'+Number(n||0).toLocaleString('en-IN',{
+  maximumFractionDigits:2
+ });
 }
 
 function showPage(id,button){
  document.querySelectorAll('.page').forEach(p=>
   p.classList.remove('active'));
+
  document.getElementById(id).classList.add('active');
+
  document.querySelectorAll('nav button').forEach(b=>
   b.classList.remove('active'));
+
  if(button)button.classList.add('active');
+ else{
+  const navButton=[...document.querySelectorAll('nav button')]
+   .find(b=>b.getAttribute('onclick')?.includes("'"+id+"'"));
+  if(navButton)navButton.classList.add('active');
+ }
+ window.scrollTo({top:0,behavior:'smooth'});
 }
 
+// DATE HELPERS
+function today(){
+ const d=new Date();
+ return new Date(d.getFullYear(),d.getMonth(),d.getDate());
+}
+
+function parseDate(s){
+ if(!s)return null;
+ const p=s.split('-').map(Number);
+ if(p.length!==3)return null;
+ const d=new Date(p[0],p[1]-1,p[2]);
+ return isNaN(d.getTime())?null:d;
+}
+
+function daysBetween(a,b){
+ return Math.round((b-a)/86400000);
+}
+
+function dateText(s){
+ return safe(s||'Not set');
+}
+
+// MONEY ENTRY
 function addMoney(){
  const name=document.getElementById('moneyName').value.trim();
  const amount=Number(document.getElementById('moneyAmount').value);
- if(!name||amount<=0)return alert('Name and valid amount enter செய்யுங்கள்');
+
+ if(!name||!Number.isFinite(amount)||amount<=0){
+  return alert('Name and valid amount enter செய்யுங்கள்');
+ }
 
  data.money.push({
   id:Date.now(),
   type:document.getElementById('moneyType').value,
-  name,amount,
+  name,
+  amount,
   interest:Number(document.getElementById('moneyInterest').value)||0,
   date:document.getElementById('moneyDate').value,
   note:document.getElementById('moneyNote').value
  });
+
  document.getElementById('moneyName').value='';
  document.getElementById('moneyAmount').value='';
- document.getElementById('moneyInterest').value='';
  document.getElementById('moneyNote').value='';
+
  save();
  alert('Money entry saved!');
 }
 
+// GOLD LOAN SIMPLE INTEREST
+function goldCalculation(g){
+ const start=parseDate(g.date);
+ const end=today();
+
+ const days=start?Math.max(0,daysBetween(start,end)):0;
+ const principal=Number(g.principal)||0;
+ const rate=Number(g.rate)||0;
+ const paid=Number(g.paid)||0;
+
+ // Simple interest on principal only
+ const interest=principal*rate*days/(365*100);
+ const total=principal+interest;
+ const balance=Math.max(0,total-paid);
+
+ return {days,interest,total,balance,paid};
+}
+
+function addGold(){
+ const name=document.getElementById('goldName').value.trim();
+ const principal=Number(document.getElementById('goldPrincipal').value);
+ const rate=Number(document.getElementById('goldRate').value);
+ const date=document.getElementById('goldDate').value;
+ const paid=Number(document.getElementById('goldPaid').value)||0;
+
+ if(!name||principal<=0||!date||rate<0||paid<0){
+  return alert('Please enter valid Gold Loan details');
+ }
+
+ if(!parseDate(date)||parseDate(date)>today()){
+  return alert('Loan date cannot be in the future');
+ }
+
+ if(paid>principal+(principal*rate*daysBetween(parseDate(date),today())/36500)){
+  return alert('Paid amount exceeds current calculated amount');
+ }
+
+ data.goldLoans.push({
+  id:Date.now(),
+  name,principal,rate,date,paid
+ });
+
+ document.getElementById('goldName').value='';
+ document.getElementById('goldPrincipal').value='';
+ document.getElementById('goldRate').value='';
+ document.getElementById('goldPaid').value='0';
+ document.getElementById('goldDate').value='';
+
+ save();
+ alert('Gold Loan saved successfully!');
+}
+
+function updateGoldPaid(id){
+ const g=data.goldLoans.find(x=>x.id===id);
+ if(!g)return;
+
+ const value=prompt('Enter total amount paid so far (₹):',g.paid);
+ if(value===null)return;
+
+ const paid=Number(value);
+ if(!Number.isFinite(paid)||paid<0){
+  return alert('Enter a valid amount');
+ }
+
+ g.paid=paid;
+ save();
+}
+
+function renderGold(){
+ const list=document.getElementById('goldList');
+
+ if(!data.goldLoans.length){
+  list.innerHTML='No Gold Loan records yet';
+  return;
+ }
+
+ list.innerHTML=data.goldLoans.map(g=>{
+  const c=goldCalculation(g);
+
+  return `
+  <div class="item">
+   <h3>${safe(g.name)}</h3>
+
+   <div class="result">
+    Principal: <strong>${money(g.principal)}</strong><br>
+    Yearly Interest Rate: ${g.rate}%<br>
+    Loan Date: ${dateText(g.date)}<br>
+    Days: ${c.days}
+   </div>
+
+   <div class="result">
+    Simple Interest: <strong>${money(c.interest)}</strong><br>
+    Total Amount: <strong>${money(c.total)}</strong><br>
+    Already Paid: ${money(c.paid)}<br>
+    Remaining Balance: <strong>${money(c.balance)}</strong>
+   </div>
+
+   <div class="actions">
+    <button onclick="updateGoldPaid(${g.id})">Update Paid Amount</button>
+    <button class="danger" onclick="deleteItem('goldLoans',${g.id})">Delete</button>
+   </div>
+  </div>`;
+ }).join('');
+}
+
+// DELETE
 function deleteItem(collection,id){
- if(!confirm('இந்த record-ஐ delete செய்யலாமா?'))return;
+ if(!confirm('இந்த record-ஐ Delete செய்யலாமா?'))return;
+
  data[collection]=data[collection].filter(x=>x.id!==id);
  save();
 }
 
+// EMI
 function addEmi(){
  const name=document.getElementById('emiName').value.trim();
  const amount=Number(document.getElementById('emiAmount').value);
  const date=document.getElementById('emiDate').value;
- if(!name||amount<=0||!date)return alert('All details enter செய்யுங்கள்');
- data.emi.push({id:Date.now(),name,amount,date,paid:false});
+
+ if(!name||amount<=0||!date){
+  return alert('All EMI details enter செய்யுங்கள்');
+ }
+
+ data.emi.push({
+  id:Date.now(),
+  name,amount,date,
+  paid:false
+ });
+
  document.getElementById('emiName').value='';
  document.getElementById('emiAmount').value='';
+ document.getElementById('emiDate').value='';
+
  save();
  alert('EMI saved!');
 }
 
 function markPaid(id){
  const x=data.emi.find(v=>v.id===id);
- if(x){x.paid=!x.paid;save()}
+ if(x){
+  x.paid=!x.paid;
+  save();
+ }
 }
 
+// TASK
 function addTask(){
  const name=document.getElementById('taskName').value.trim();
  if(!name)return alert('Task enter செய்யுங்கள்');
+
  data.tasks.push({
-  id:Date.now(),name,
+  id:Date.now(),
+  name,
   date:document.getElementById('taskDate').value,
   done:false
  });
+
  document.getElementById('taskName').value='';
  save();
 }
 
+// REMINDER
 function addReminder(){
  const name=document.getElementById('reminderName').value.trim();
  const date=document.getElementById('reminderDate').value;
- if(!name||!date)return alert('Reminder and date enter செய்யுங்கள்');
+
+ if(!name||!date)return alert('Reminder and date required');
+
  data.reminders.push({id:Date.now(),name,date});
  document.getElementById('reminderName').value='';
  save();
 }
 
+// OFFICE
 function saveOfficeNote(){
  data.officeNote=document.getElementById('officeNote').value;
  save();
  alert('Office note saved!');
 }
 
+// ROSTER
 function saveRoster(){
  const date=document.getElementById('rosterDate').value;
  const textValue=document.getElementById('rosterText').value.trim();
- if(!date||!textValue)return alert('Date and roster message required');
+
+ if(!date||!textValue){
+  return alert('Date and roster message required');
+ }
+
  data.rosters.push({
-  id:Date.now(),date,
+  id:Date.now(),
+  date,
   corridor:document.getElementById('corridor').value,
   text:textValue
  });
+
  document.getElementById('rosterText').value='';
  save();
  alert('Roster saved!');
 }
 
+// EMI REMINDER CALCULATOR
+function getEmiAlerts(){
+ const t=today();
+ const alerts=[];
+
+ data.emi.forEach(e=>{
+  if(e.paid)return;
+
+  const due=parseDate(e.date);
+  if(!due)return;
+
+  const days=daysBetween(t,due);
+
+  if([10,5,3,0].includes(days)){
+   alerts.push({
+    name:e.name,
+    amount:e.amount,
+    days,
+    date:e.date
+   });
+  }
+ });
+
+ return alerts;
+}
+
+// RENDER
 function renderAll(){
+
  const total=type=>data.money
   .filter(x=>x.type===type)
   .reduce((s,x)=>s+Number(x.amount),0);
 
  document.getElementById('lentTotal').textContent=money(total('lent'));
  document.getElementById('borrowTotal').textContent=money(total('borrowed'));
- document.getElementById('goldTotal').textContent=money(total('gold'));
+
+ const goldBalance=data.goldLoans.reduce((s,g)=>
+  s+goldCalculation(g).balance,0);
+
+ document.getElementById('goldTotal').textContent=money(goldBalance);
  document.getElementById('emiTotal').textContent=data.emi.length;
 
+ // MONEY HISTORY
  document.getElementById('moneyList').innerHTML=
  data.money.length?data.money.map(x=>`
  <div class="item">
   <b>${safe(x.name)}</b>
   <div>${safe(x.type)} • ${money(x.amount)}</div>
-  <div class="small">Interest: ${x.interest}% yearly • ${safe(x.date)}</div>
+  <div class="small">Interest: ${x.interest}% yearly • ${dateText(x.date)}</div>
   <div class="actions">
    <button class="danger" onclick="deleteItem('money',${x.id})">Delete</button>
   </div>
  </div>`).join(''):'No money entries yet';
 
+ // GOLD LOANS
+ renderGold();
+
+ // EMI HISTORY
  document.getElementById('emiList').innerHTML=
  data.emi.length?data.emi.map(x=>`
  <div class="item">
   <b>${safe(x.name)}</b> – ${money(x.amount)}
-  <div class="small">Due: ${safe(x.date)}</div>
+  <div class="small">Due: ${dateText(x.date)}</div>
+  <div class="small">Status: ${x.paid?'Paid':'Unpaid'}</div>
   <div class="actions">
-   <button onclick="markPaid(${x.id})">${x.paid?'Mark Unpaid':'Mark Paid'}</button>
+   <button onclick="markPaid(${x.id})">
+    ${x.paid?'Mark Unpaid':'Mark Paid'}
+   </button>
    <button class="danger" onclick="deleteItem('emi',${x.id})">Delete</button>
   </div>
  </div>`).join(''):'No EMI entries';
 
+ // TASKS
  document.getElementById('taskList').innerHTML=
  data.tasks.map(x=>`
- <div class="item">${safe(x.name)} – ${safe(x.date)}
- <button onclick="deleteItem('tasks',${x.id})">Delete</button></div>
- `).join('')||'No tasks';
+ <div class="item">
+  ${safe(x.name)} – ${dateText(x.date)}
+  <button class="danger" onclick="deleteItem('tasks',${x.id})">Delete</button>
+ </div>`).join('')||'No tasks';
 
+ // REMINDERS
  document.getElementById('reminderList').innerHTML=
  data.reminders.map(x=>`
- <div class="item">🔔 ${safe(x.name)} – ${safe(x.date)}
- <button onclick="deleteItem('reminders',${x.id})">Delete</button></div>
- `).join('')||'No reminders';
+ <div class="item">
+  🔔 ${safe(x.name)} – ${dateText(x.date)}
+  <button class="danger" onclick="deleteItem('reminders',${x.id})">Delete</button>
+ </div>`).join('')||'No reminders';
 
+ // ROSTER
  document.getElementById('rosterList').innerHTML=
  data.rosters.map(x=>`
- <div class="item"><b>${safe(x.date)} – ${safe(x.corridor)}</b>
- <pre style="white-space:pre-wrap">${safe(x.text)}</pre>
- <button onclick="deleteItem('rosters',${x.id})">Delete</button></div>
- `).join('')||'No saved rosters';
+ <div class="item">
+  <b>${dateText(x.date)} – ${safe(x.corridor)}</b>
+  <pre style="white-space:pre-wrap">${safe(x.text)}</pre>
+  <button class="danger" onclick="deleteItem('rosters',${x.id})">Delete</button>
+ </div>`).join('')||'No saved rosters';
 
+ // OFFICE NOTE
  document.getElementById('officeNote').value=data.officeNote||'';
+
+ // EMI ALERTS
+ const alerts=getEmiAlerts();
+
+ document.getElementById('emiAlerts').innerHTML=
+ alerts.length?alerts.map(a=>`
+ <div class="notice">
+  🔔 <b>${safe(a.name)}</b><br>
+  Amount: ${money(a.amount)}<br>
+  Due: ${dateText(a.date)}<br>
+  ${
+   a.days===0?'⚠️ EMI Due Today':
+   'Reminder: '+a.days+' days remaining'
+  }
+ </div>`).join(''):
+ 'No upcoming EMI alerts for 10, 5 or 3 days.';
 }
 
 load();
+
+// Initial default dates
+document.getElementById('rosterDate').value=
+ new Date().toLocaleDateString('en-CA');
+document.getElementById('taskDate').value=
+ new Date().toLocaleDateString('en-CA');
+
 </script>
 </body>
 </html>
