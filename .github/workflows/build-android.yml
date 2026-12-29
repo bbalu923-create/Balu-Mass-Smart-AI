@@ -30,7 +30,7 @@ jobs:
         shell: bash
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
-          sed -i 's#<application#<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.READ_CALL_LOG" />\n    <application#' "$MANIFEST"
+          sed -i 's#<application#<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.READ_CALL_LOG" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <application#' "$MANIFEST"
           sed -i 's#</application>#<service android:name=".BaluNotificationListener" android:label="Balu Mass Smart AI Alerts" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" android:exported="true"><intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter></service></application>#' "$MANIFEST"
           mkdir -p android/app/src/main/kotlin/com/balumass/balu_mass_smart_ai
           cat > android/app/src/main/kotlin/com/balumass/balu_mass_smart_ai/MainActivity.kt <<'EOF'
@@ -39,12 +39,21 @@ jobs:
           import android.content.Intent
           import android.content.pm.PackageManager
           import android.os.Build
+          import android.os.Bundle
           import android.provider.Settings
+          import android.speech.RecognitionListener
+          import android.speech.RecognizerIntent
+          import android.speech.SpeechRecognizer
+          import android.speech.tts.TextToSpeech
+          import java.util.Locale
           import io.flutter.embedding.android.FlutterActivity
           import io.flutter.embedding.engine.FlutterEngine
           import io.flutter.plugin.common.MethodChannel
           class MainActivity : FlutterActivity() {
               private val channel = "com.balumass.smart/alerts"
+              private var recognizer: SpeechRecognizer? = null
+              private var voiceResult: MethodChannel.Result? = null
+              private var reader: TextToSpeech? = null
               override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
                   super.configureFlutterEngine(flutterEngine)
                   if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -52,21 +61,72 @@ jobs:
                   }
                   MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channel).setMethodCallHandler { call, result ->
                       when (call.method) {
-                          "openAccess" -> {
-                              startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                              result.success(true)
+                          "openAccess" -> { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); result.success(true) }
+                          "getEvents" -> result.success(getSharedPreferences("balu_alerts", MODE_PRIVATE).getString("events", "[]"))
+                          "clearEvents" -> { getSharedPreferences("balu_alerts", MODE_PRIVATE).edit().putString("events", "[]").apply(); result.success(true) }
+                          "getPendingWhatsApp" -> result.success(getSharedPreferences("balu_pending", MODE_PRIVATE).getString("message", "" ) ?: "")
+                          "listenForWhatsAppReply" -> startVoiceReply(result)
+                          "readPendingWhatsApp" -> {
+                              val message = getSharedPreferences("balu_pending", MODE_PRIVATE).getString("message", "") ?: ""
+                              if (message.isBlank()) { result.success(false) } else {
+                                  reader?.shutdown()
+                                  reader = TextToSpeech(applicationContext) { status ->
+                                      if (status == TextToSpeech.SUCCESS) {
+                                          val engine = reader
+                                          val lang = engine?.setLanguage(Locale("ta", "IN")) ?: TextToSpeech.LANG_NOT_SUPPORTED
+                                          if (lang >= TextToSpeech.LANG_AVAILABLE) engine?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "balu_pending_message")
+                                          else engine?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "balu_pending_message")
+                                      }
+                                  }
+                                  getSharedPreferences("balu_pending", MODE_PRIVATE).edit().remove("message").apply()
+                                  result.success(true)
+                              }
                           }
-                          "getEvents" -> {
-                              val raw = getSharedPreferences("balu_alerts", MODE_PRIVATE).getString("events", "[]")
-                              result.success(raw)
-                          }
-                          "clearEvents" -> {
-                              getSharedPreferences("balu_alerts", MODE_PRIVATE).edit().putString("events", "[]").apply()
-                              result.success(true)
-                          }
+                          "dismissPendingWhatsApp" -> { getSharedPreferences("balu_pending", MODE_PRIVATE).edit().remove("message").apply(); result.success(true) }
                           else -> result.notImplemented()
                       }
                   }
+              }
+              private fun startVoiceReply(result: MethodChannel.Result) {
+                  if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                      requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 7002)
+                      result.error("MIC_PERMISSION", "Microphone permission is required. Tap Listen again after allowing it.", null)
+                      return
+                  }
+                  if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+                      result.error("VOICE_UNAVAILABLE", "Speech recognition is not available on this phone.", null)
+                      return
+                  }
+                  recognizer?.destroy()
+                  recognizer = SpeechRecognizer.createSpeechRecognizer(this)
+                  voiceResult = result
+                  recognizer?.setRecognitionListener(object : RecognitionListener {
+                      override fun onReadyForSpeech(params: Bundle?) {}
+                      override fun onBeginningOfSpeech() {}
+                      override fun onRmsChanged(rmsdB: Float) {}
+                      override fun onBufferReceived(buffer: ByteArray?) {}
+                      override fun onEndOfSpeech() {}
+                      override fun onError(error: Int) { voiceResult?.error("VOICE_ERROR", "குரலைப் புரிந்துகொள்ள முடியவில்லை. மீண்டும் முயற்சிக்கவும்.", null); voiceResult = null }
+                      override fun onResults(results: Bundle?) {
+                          val words = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                          voiceResult?.success(words?.firstOrNull() ?: "")
+                          voiceResult = null
+                      }
+                      override fun onPartialResults(partialResults: Bundle?) {}
+                      override fun onEvent(eventType: Int, params: Bundle?) {}
+                  })
+                  val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                      putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                      putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ta-IN")
+                      putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ta-IN")
+                      putExtra(RecognizerIntent.EXTRA_PROMPT, "சொல்லு அல்லது வேண்டாம் என்று சொல்லுங்கள்")
+                  }
+                  recognizer?.startListening(intent)
+              }
+              override fun onDestroy() {
+                  recognizer?.destroy()
+                  reader?.shutdown()
+                  super.onDestroy()
               }
           }
           EOF
@@ -245,8 +305,9 @@ jobs:
                   val speechTitle = cleanForSpeech(title)
                   val speechBody = cleanForSpeech(body)
                   val spoken = if (isWhatsApp) {
-                      if (speechTitle.isBlank()) "வாட்ஸ்அப்பில் புதிய செய்தி வந்துள்ளது. $speechBody"
-                      else "வாட்ஸ்அப்பில் $speechTitle அவரிடமிருந்து செய்தி வந்துள்ளது. $speechBody"
+                      val pendingText = if (speechTitle.isBlank()) speechBody else "$speechTitle அவரிடமிருந்து. $speechBody"
+                      getSharedPreferences("balu_pending", MODE_PRIVATE).edit().putString("message", pendingText).apply()
+                      "பாலு, உங்களுக்கு WhatsApp-ல் ஒரு புதிய மெசேஜ் வந்திருக்கு. அதை நான் படிச்சுச் சொல்லவா? ஆப் திறந்து Listen அழுத்தி சொல்லுங்கள்."
                   } else {
                       val caller = if (speechBody.isNotBlank()) speechBody else speechTitle
                       "பாலு, உங்களுக்கு $caller அவர்களிடமிருந்து மிஸ்டு கால் வந்திருக்கிறது. அவருக்கு நீங்கள் திரும்ப கால் செய்ய வேண்டுமா?"
