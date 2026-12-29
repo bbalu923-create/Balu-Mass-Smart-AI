@@ -94,14 +94,19 @@ jobs:
               override fun onCreate() {
                   super.onCreate()
                   createAlertChannel()
-                  speaker = TextToSpeech(this) { status ->
+                  speaker = TextToSpeech(applicationContext) { status ->
                       if (status == TextToSpeech.SUCCESS) {
-                          val tamil = speaker?.setLanguage(Locale("ta", "IN")) ?: TextToSpeech.LANG_NOT_SUPPORTED
-                          ttsReady = tamil >= TextToSpeech.LANG_AVAILABLE
-                          if (!ttsReady) speaker?.language = Locale.getDefault()
-                          if (ttsReady || speaker?.language != null) {
-                              pendingSpeech.toList().forEach { speakNow(it) }
+                          val engine = speaker
+                          val tamil = engine?.setLanguage(Locale("ta", "IN")) ?: TextToSpeech.LANG_NOT_SUPPORTED
+                          ttsReady = tamil == TextToSpeech.LANG_AVAILABLE || tamil == TextToSpeech.LANG_COUNTRY_AVAILABLE
+                          if (!ttsReady) {
+                              val fallback = engine?.setLanguage(Locale("en", "IN")) ?: TextToSpeech.LANG_NOT_SUPPORTED
+                              ttsReady = fallback == TextToSpeech.LANG_AVAILABLE || fallback == TextToSpeech.LANG_COUNTRY_AVAILABLE
+                          }
+                          if (ttsReady) {
+                              val queued = pendingSpeech.toList()
                               pendingSpeech.clear()
+                              queued.forEach { speakNow(it) }
                           }
                       }
                   }
@@ -117,7 +122,12 @@ jobs:
               }
 
               private fun speakNow(message: String) {
-                  speaker?.speak(message, TextToSpeech.QUEUE_ADD, null, "balu_" + System.currentTimeMillis())
+                  val engine = speaker
+                  if (!ttsReady || engine == null) {
+                      pendingSpeech.add(message)
+                      return
+                  }
+                  engine.speak(message, TextToSpeech.QUEUE_ADD, null, "balu_" + System.currentTimeMillis())
               }
 
               private fun alertImmediately(kind: String, title: String, body: String, spoken: String) {
@@ -136,17 +146,19 @@ jobs:
                       .setCategory(Notification.CATEGORY_MESSAGE)
                       .setPriority(Notification.PRIORITY_MAX)
                   manager.notify((System.currentTimeMillis() % Int.MAX_VALUE).toInt(), notification.build())
-                  if (speaker == null) pendingSpeech.add(spoken)
-                  else if (speaker?.isSpeaking == true) pendingSpeech.add(spoken)
-                  else if (ttsReady || speaker != null) speakNow(spoken)
+                  // Queue until the TTS engine has confirmed that a voice is available.
+                  speakNow(spoken)
               }
 
               override fun onNotificationPosted(sbn: StatusBarNotification) {
                   val pkg = sbn.packageName ?: return
                   val extras = sbn.notification.extras ?: return
                   val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
+                  val messageLines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
+                      ?.map { it.toString().trim() }?.filter { it.isNotBlank() }.orEmpty()
                   val body = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()?.trim()
                       ?.takeIf { it.isNotBlank() }
+                      ?: messageLines.joinToString(". ").takeIf { it.isNotBlank() }
                       ?: extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
                   if (title.isBlank() && body.isBlank()) return
                   val isWhatsApp = pkg == "com.whatsapp" || pkg == "com.whatsapp.w4b"
@@ -154,7 +166,7 @@ jobs:
                       (title + " " + body).lowercase().let { it.contains("missed") || it.contains("தவற") }
                   if (!isWhatsApp && !isCall) return
                   val kind = if (isWhatsApp) "WhatsApp" else "Missed Call"
-                  val spoken = if (isWhatsApp) "WhatsApp message. $title. $body" else "தவறிய அழைப்பு. $title. $body"
+                  val spoken = if (isWhatsApp) "வாட்ஸ்அப்பில் $title அவரிடமிருந்து செய்தி வந்துள்ளது. $body" else "தவறிய அழைப்பு. $title. $body"
                   val prefs = getSharedPreferences("balu_alerts", MODE_PRIVATE)
                   val old = try { JSONArray(prefs.getString("events", "[]")) } catch (_: Exception) { JSONArray() }
                   val item = JSONObject().put("type", kind).put("title", title).put("body", body)
