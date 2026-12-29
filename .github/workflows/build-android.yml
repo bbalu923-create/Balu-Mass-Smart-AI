@@ -216,13 +216,14 @@ jobs:
                   val pkg = sbn.packageName ?: return
                   val extras = sbn.notification.extras ?: return
                   val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
-                  val messageLines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
-                      ?.map { it.toString().trim() }?.filter { it.isNotBlank() }.orEmpty()
-                  val body = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()?.trim()
-                      ?.takeIf { it.isNotBlank() }
-                      ?: messageLines.joinToString(". ").takeIf { it.isNotBlank() }
-                      ?: extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
+                  // Read only the newest preview; BIG_TEXT/TEXT_LINES may contain older messages too.
+                  val body = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
                   if (title.isBlank() && body.isBlank()) return
+                  // Ignore identical notification updates so the same message is not spoken repeatedly.
+                  val dedupePrefs = getSharedPreferences("balu_notification_dedupe", MODE_PRIVATE)
+                  val fingerprint = (sbn.key + "|" + title + "|" + body).hashCode().toString()
+                  if (dedupePrefs.getString("last_" + pkg, "") == fingerprint) return
+                  dedupePrefs.edit().putString("last_" + pkg, fingerprint).apply()
                   val isWhatsApp = pkg == "com.whatsapp" || pkg == "com.whatsapp.w4b"
                   val callText = (title + " " + body).lowercase()
                   val phonePackage = pkg.contains("dialer") || pkg.contains("phone") || pkg.contains("incall")
