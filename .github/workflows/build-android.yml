@@ -30,7 +30,7 @@ jobs:
         shell: bash
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
-          sed -i 's#<application#<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <application#' "$MANIFEST"
+          sed -i 's#<application#<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.READ_CALL_LOG" />\n    <application#' "$MANIFEST"
           sed -i 's#</application>#<service android:name=".BaluNotificationListener" android:label="Balu Mass Smart AI Alerts" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" android:exported="true"><intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter></service></application>#' "$MANIFEST"
           mkdir -p android/app/src/main/kotlin/com/balumass/balu_mass_smart_ai
           cat > android/app/src/main/kotlin/com/balumass/balu_mass_smart_ai/MainActivity.kt <<'EOF'
@@ -75,6 +75,9 @@ jobs:
 
           import android.app.Notification
           import android.app.NotificationChannel
+          import android.provider.CallLog
+          import android.os.Handler
+          import android.os.Looper
           import android.app.NotificationManager
           import android.content.Context
           import android.os.Build
@@ -90,6 +93,8 @@ jobs:
               private var ttsReady = false
               private val pendingSpeech = mutableListOf<String>()
               private val channelId = "balu_instant_alerts"
+              private val handler = Handler(Looper.getMainLooper())
+              private val pendingMissed = mutableMapOf<String, Runnable>()
 
               override fun onCreate() {
                   super.onCreate()
@@ -170,6 +175,43 @@ jobs:
                   speakNow(spoken)
               }
 
+              private fun scheduleMissedCallReminder(number: String, title: String, body: String) {
+                  if (number.isBlank()) return
+                  pendingMissed[number]?.let { handler.removeCallbacks(it) }
+                  val missedAt = System.currentTimeMillis()
+                  val task = Runnable {
+                      try {
+                          val projection = arrayOf(CallLog.Calls.NUMBER, CallLog.Calls.TYPE, CallLog.Calls.DATE)
+                          val cursor = contentResolver.query(
+                              CallLog.Calls.CONTENT_URI, projection,
+                              "${CallLog.Calls.DATE} > ?", arrayOf(missedAt.toString()),
+                              "${CallLog.Calls.DATE} DESC"
+                          )
+                          var calledBack = false
+                          cursor?.use {
+                              val n = it.getColumnIndex(CallLog.Calls.NUMBER)
+                              val t = it.getColumnIndex(CallLog.Calls.TYPE)
+                              while (it.moveToNext()) {
+                                  val loggedNumber = it.getString(n) ?: ""
+                                  if (it.getInt(t) == CallLog.Calls.OUTGOING_TYPE && loggedNumber == number) {
+                                      calledBack = true
+                                      break
+                                  }
+                              }
+                          }
+                          if (!calledBack) {
+                              val spoken = "பாலு, $title அவர்களிடமிருந்து மிஸ்டு கால் வந்தது. இன்னும் நீங்கள் திரும்ப கால் செய்யவில்லை. இப்போது கால் செய்ய வேண்டுமா?"
+                              alertImmediately("Missed Call Reminder", title, body, spoken)
+                          }
+                      } catch (_: SecurityException) {
+                          // Call-log permission was not granted; do not make an unreliable reminder.
+                      }
+                      pendingMissed.remove(number)
+                  }
+                  pendingMissed[number] = task
+                  handler.postDelayed(task, 5 * 60 * 1000L)
+              }
+
               override fun onNotificationPosted(sbn: StatusBarNotification) {
                   val pkg = sbn.packageName ?: return
                   val extras = sbn.notification.extras ?: return
@@ -193,7 +235,12 @@ jobs:
                       callText.contains("தவறவிட்ட அழைப்பு")
                   val isCall = phonePackage && explicitMissedCall
                   if (!isWhatsApp && !isCall) return
-                  val kind = if (isWhatsApp) "WhatsApp" else "Missed Call"
+                  if (isCall) {
+                      val number = Regex("[+]?[0-9][0-9 ()-]{7,}[0-9]").find(title + " " + body)?.value?.replace(Regex("[^+0-9]"), "").orEmpty()
+                      if (number.isNotBlank()) scheduleMissedCallReminder(number, title, body)
+                      return
+                  }
+                  val kind = "WhatsApp"
                   val speechTitle = cleanForSpeech(title)
                   val speechBody = cleanForSpeech(body)
                   val spoken = if (isWhatsApp) {
@@ -214,6 +261,8 @@ jobs:
               }
 
               override fun onDestroy() {
+                  pendingMissed.values.forEach { handler.removeCallbacks(it) }
+                  pendingMissed.clear()
                   speaker?.stop()
                   speaker?.shutdown()
                   speaker = null
