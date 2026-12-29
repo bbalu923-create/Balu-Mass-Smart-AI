@@ -182,8 +182,16 @@ jobs:
                       ?: extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
                   if (title.isBlank() && body.isBlank()) return
                   val isWhatsApp = pkg == "com.whatsapp" || pkg == "com.whatsapp.w4b"
-                  val isCall = (pkg.contains("dialer") || pkg.contains("phone") || pkg.contains("incall")) &&
-                      (title + " " + body).lowercase().let { it.contains("missed") || it.contains("தவற") }
+                  val callText = (title + " " + body).lowercase()
+                  val phonePackage = pkg.contains("dialer") || pkg.contains("phone") || pkg.contains("incall")
+                  // Only accept explicit missed-call wording. Ignore ongoing-call and call-ended
+                  // notifications so a normal answered call does not trigger a missed-call alert.
+                  val explicitMissedCall = callText.contains("missed call") ||
+                      callText.contains("missed calls") ||
+                      callText.contains("தவறிய அழைப்பு") ||
+                      callText.contains("மிஸ்டு கால்") ||
+                      callText.contains("தவறவிட்ட அழைப்பு")
+                  val isCall = phonePackage && explicitMissedCall
                   if (!isWhatsApp && !isCall) return
                   val kind = if (isWhatsApp) "WhatsApp" else "Missed Call"
                   val speechTitle = cleanForSpeech(title)
@@ -191,7 +199,10 @@ jobs:
                   val spoken = if (isWhatsApp) {
                       if (speechTitle.isBlank()) "வாட்ஸ்அப்பில் புதிய செய்தி வந்துள்ளது. $speechBody"
                       else "வாட்ஸ்அப்பில் $speechTitle அவரிடமிருந்து செய்தி வந்துள்ளது. $speechBody"
-                  } else "தவறிய அழைப்பு. $speechTitle. $speechBody"
+                  } else {
+                      val caller = if (speechBody.isNotBlank()) speechBody else speechTitle
+                      "பாலு, உங்களுக்கு $caller அவர்களிடமிருந்து மிஸ்டு கால் வந்திருக்கிறது. அவருக்கு நீங்கள் திரும்ப கால் செய்ய வேண்டுமா?"
+                  }
                   val prefs = getSharedPreferences("balu_alerts", MODE_PRIVATE)
                   val old = try { JSONArray(prefs.getString("events", "[]")) } catch (_: Exception) { JSONArray() }
                   val item = JSONObject().put("type", kind).put("title", title).put("body", body)
