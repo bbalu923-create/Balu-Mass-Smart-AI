@@ -16,9 +16,29 @@ class BaluApp extends StatelessWidget {
     debugShowCheckedModeBanner: false,
     theme: ThemeData(
       brightness: Brightness.dark,
-      colorScheme: ColorScheme.fromSeed(seedColor: Colors.cyan, brightness: Brightness.dark),
+      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF00D7E8), brightness: Brightness.dark),
       useMaterial3: true,
-      scaffoldBackgroundColor: const Color(0xFF101617),
+      scaffoldBackgroundColor: const Color(0xFF080F12),
+      cardTheme: CardThemeData(
+        color: const Color(0xFF142126),
+        elevation: 3,
+        shadowColor: Colors.black54,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        margin: const EdgeInsets.symmetric(vertical: 7),
+      ),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Color(0xFF0B171B),
+        foregroundColor: Color(0xFFF3FAFC),
+        centerTitle: false,
+        elevation: 0,
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: const Color(0xFF142126),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: const BorderSide(color: Color(0xFF294047))),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: const BorderSide(color: Color(0xFF00D7E8), width: 1.5)),
+      ),
     ),
     home: const MainPage(),
   );
@@ -167,7 +187,11 @@ class _MainPageState extends State<MainPage> {
     return Scaffold(
       appBar:AppBar(title:const Text('✦ Balu Mass Smart AI'),actions:[PopupMenuButton<String>(onSelected:(v)=>v=='backup'?_backup():_restore(),itemBuilder:(_)=>const [PopupMenuItem(value:'backup',child:Text('Backup – Copy JSON')),PopupMenuItem(value:'restore',child:Text('Restore JSON'))])]),
       body:loading?const Center(child:CircularProgressIndicator()):pages[tab],
-      bottomNavigationBar:NavigationBar(selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:const [
+      bottomNavigationBar:NavigationBar(
+        backgroundColor: const Color(0xFF101B20),
+        indicatorColor: const Color(0xFF24434B),
+        height: 76,
+        selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:const [
         NavigationDestination(icon:Icon(Icons.home),label:'Home'),
         NavigationDestination(icon:Icon(Icons.account_balance_wallet),label:'Money'),
         NavigationDestination(icon:Icon(Icons.calendar_month),label:'EMI'),
@@ -177,10 +201,36 @@ class _MainPageState extends State<MainPage> {
     );
   }
 
-  Widget _stat(String title,String value,IconData icon)=>Card(child:Padding(padding:const EdgeInsets.all(13),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Icon(icon,color:Colors.cyan),const SizedBox(height:7),Text(title,style:const TextStyle(fontSize:12)),Text(value,style:const TextStyle(fontWeight:FontWeight.bold,fontSize:16))])));
+  Widget _stat(String title,String value,IconData icon)=>Card(
+    child:Container(
+      constraints: const BoxConstraints(minHeight: 118),
+      padding: const EdgeInsets.all(17),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        gradient: const LinearGradient(begin: Alignment.topLeft,end: Alignment.bottomRight,colors:[Color(0xFF19343B),Color(0xFF122126)]),
+      ),
+      child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisAlignment:MainAxisAlignment.center,children:[
+        Icon(icon,color:const Color(0xFF00D7E8),size:27),
+        const SizedBox(height:12),
+        Text(title,style:const TextStyle(fontSize:13,color:Color(0xFFB9C9CD))),
+        const SizedBox(height:3),
+        Text(value,style:const TextStyle(fontWeight:FontWeight.w800,fontSize:20,color:Colors.white)),
+      ]),
+    ),
+  );
   Widget _home()=>ListView(padding:const EdgeInsets.all(18),children:[
-    const Text('வணக்கம் Balu! 👋',style:TextStyle(fontSize:27,fontWeight:FontWeight.bold)),
-    const Text('Your Personal Smart Assistant'),
+    Container(
+      padding: const EdgeInsets.fromLTRB(20,22,20,22),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(26),
+        gradient: const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF075B68),Color(0xFF12323A),Color(0xFF142126)]),
+      ),
+      child: const Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text('வணக்கம் Balu! 👋',style:TextStyle(fontSize:29,fontWeight:FontWeight.w800,color:Colors.white)),
+        SizedBox(height:7),
+        Text('Your Personal Smart Assistant',style:TextStyle(fontSize:14,color:Color(0xFFD0E5E8))),
+      ]),
+    ),
     const SizedBox(height:16),
     Row(children:[Expanded(child:_stat('கொடுத்த கடன்',_rs(_lent),Icons.call_made)),Expanded(child:_stat('வாங்கிய கடன்',_rs(_borrowed),Icons.call_received))]),
     Row(children:[Expanded(child:_stat('Pending EMI',data['emi']!.where((e)=>e['paid']!=true).length.toString(),Icons.event)),Expanded(child:_stat('Active Reminders',data['reminders']!.where((e)=>e['done']!=true).length.toString(),Icons.alarm))]),
