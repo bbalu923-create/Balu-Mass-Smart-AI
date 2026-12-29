@@ -45,13 +45,13 @@ class _MainPageState extends State<MainPage> {
 
   Future<void> _load() async {
     final p = await SharedPreferences.getInstance();
-    final raw = p.getString('balu_smart_data_v2');
+    final raw = p.getString('balu_smart_data_v2') ?? p.getString('balu_smart_data');
     if (raw != null) {
       try {
         final decoded = jsonDecode(raw) as Map<String, dynamic>;
         for (final k in data.keys) {
           final list = decoded[k];
-          if (list is List) data[k] = list.map((e) => Map<String,dynamic>.from(e as Map)).toList();
+          if (list is List) data[k] = list.map((e) { final item = Map<String,dynamic>.from(e as Map); if (k == 'money' && item['principal'] == null) { item['principal'] = _n(item['amount']); item['repaid'] = 0.0; item['type'] = item['type'] ?? 'கொடுத்த கடன்'; item['date'] = item['date'] ?? DateTime.now().toIso8601String(); } if (k == 'emi' && item['due'] == null) { item['due'] = item['date'] ?? DateTime.now().toIso8601String(); item['paid'] = false; } return item; }).toList();
         }
       } catch (_) {}
     }
