@@ -1,7 +1,7 @@
-
-import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -10,208 +10,220 @@ void main() async {
 
 class BaluApp extends StatelessWidget {
   const BaluApp({super.key});
-
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Balu Mass Smart AI',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        brightness: Brightness.dark,
-        colorSchemeSeed: Colors.cyan,
-        useMaterial3: true,
-      ),
-      home: const HomePage(),
-    );
-  }
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'Balu Mass Smart AI',
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData(
+      brightness: Brightness.dark,
+      colorScheme: ColorScheme.fromSeed(seedColor: Colors.cyan, brightness: Brightness.dark),
+      useMaterial3: true,
+      scaffoldBackgroundColor: const Color(0xFF101617),
+    ),
+    home: const MainPage(),
+  );
 }
 
-class HomePage extends StatefulWidget {
-  const HomePage({super.key});
-
+class MainPage extends StatefulWidget {
+  const MainPage({super.key});
   @override
-  State<HomePage> createState() => _HomePageState();
+  State<MainPage> createState() => _MainPageState();
 }
 
-class _HomePageState extends State<HomePage> {
-  int selected = 0;
-  Map<String, List<dynamic>> records = {
-    'money': [],
-    'emi': [],
-    'office': [],
-    'reminders': [],
+class _MainPageState extends State<MainPage> {
+  int tab = 0;
+  bool loading = true;
+  final Map<String, List<Map<String, dynamic>>> data = {
+    'money': [], 'emi': [], 'office': [], 'reminders': [], 'repayments': []
   };
+  final roster = TextEditingController();
 
   @override
-  void initState() {
-    super.initState();
-    loadData();
-  }
+  void initState() { super.initState(); _load(); }
+  @override
+  void dispose() { roster.dispose(); super.dispose(); }
 
-  Future<void> loadData() async {
-    final prefs = await SharedPreferences.getInstance();
-    final saved = prefs.getString('balu_smart_data');
-    if (saved != null) {
-      final decoded = jsonDecode(saved);
-      setState(() {
-        records = Map<String, List<dynamic>>.from(
-          decoded.map((k, v) => MapEntry(k, List<dynamic>.from(v)),
-        ));
-      });
+  Future<void> _load() async {
+    final p = await SharedPreferences.getInstance();
+    final raw = p.getString('balu_smart_data_v2');
+    if (raw != null) {
+      try {
+        final decoded = jsonDecode(raw) as Map<String, dynamic>;
+        for (final k in data.keys) {
+          final list = decoded[k];
+          if (list is List) data[k] = list.map((e) => Map<String,dynamic>.from(e as Map)).toList();
+        }
+      } catch (_) {}
     }
+    if (mounted) setState(() => loading = false);
   }
 
-  Future<void> saveData() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('balu_smart_data', jsonEncode(records));
-    setState(() {});
+  Future<void> _save() async {
+    final p = await SharedPreferences.getInstance();
+    await p.setString('balu_smart_data_v2', jsonEncode(data));
+    if (mounted) setState(() {});
   }
 
-  void addRecord(String type) {
-    final name = TextEditingController();
-    final amount = TextEditingController();
+  double _n(dynamic v) => double.tryParse('$v') ?? 0;
+  String _rs(dynamic v) => '₹' + _n(v).toStringAsFixed(2);
+  String _date(dynamic v) {
+    final d = DateTime.tryParse('$v');
+    if (d == null) return '-';
+    return d.day.toString().padLeft(2,'0') + '/' + d.month.toString().padLeft(2,'0') + '/' + d.year.toString();
+  }
+  int _days(dynamic v) {
+    final d = DateTime.tryParse('$v');
+    if (d == null) return 9999;
+    return DateTime(d.year,d.month,d.day).difference(DateTime.now()).inDays;
+  }
+  Future<DateTime?> _pick(DateTime initial) => showDatePicker(
+    context: context, initialDate: initial, firstDate: DateTime(2000), lastDate: DateTime(2100));
 
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Add $type'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: name,
-              decoration: const InputDecoration(
-                labelText: 'Name / Details',
-              ),
-            ),
-            TextField(
-              controller: amount,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Amount (₹)',
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              records[type]!.add({
-                'name': name.text,
-                'amount': amount.text,
-                'date': DateTime.now().toIso8601String(),
-              });
-              saveData();
-              Navigator.pop(context);
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
+  Future<void> _addMoney() async {
+    String type = 'கொடுத்த கடன்';
+    final name = TextEditingController(), principal = TextEditingController(), rate = TextEditingController();
+    DateTime start = DateTime.now();
+    await showDialog(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
+      title: const Text('புதிய பண பதிவு'),
+      content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        DropdownButtonFormField<String>(value:type, decoration:const InputDecoration(labelText:'வகை'), items:const [
+          DropdownMenuItem(value:'கொடுத்த கடன்',child:Text('கொடுத்த கடன்')),
+          DropdownMenuItem(value:'வாங்கிய கடன்',child:Text('வாங்கிய கடன்')),
+          DropdownMenuItem(value:'Gold Loan',child:Text('Gold Loan')),
+        ], onChanged:(v)=>refresh(()=>type=v ?? type)),
+        TextField(controller:name,decoration:const InputDecoration(labelText:'பெயர் / வங்கி / விவரம்')),
+        TextField(controller:principal,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'முதல்தொகை ₹')),
+        if(type=='Gold Loan') TextField(controller:rate,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'வருட வட்டி %')),
+        ListTile(contentPadding:EdgeInsets.zero,title:Text('தொடக்க தேதி: '+_date(start.toIso8601String())),trailing:const Icon(Icons.calendar_month),onTap:()async{final d=await _pick(start);if(d!=null)refresh(()=>start=d);}),
+      ])),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),FilledButton(onPressed:()async{
+        if(name.text.trim().isEmpty || _n(principal.text)<=0){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('பெயர் மற்றும் சரியான தொகை உள்ளிடவும்')));return;}
+        data['money']!.add({'type':type,'name':name.text.trim(),'principal':_n(principal.text),'rate':_n(rate.text),'date':start.toIso8601String(),'repaid':0.0});
+        await _save(); if(ctx.mounted)Navigator.pop(ctx);
+      },child:const Text('Save'))],
+    )));
+  }
+
+  Future<void> _repay(Map<String,dynamic> item) async {
+    final c=TextEditingController();
+    await showDialog(context:context,builder:(ctx)=>AlertDialog(title:Text(item['name']+' – Repayment'),content:TextField(controller:c,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'செலுத்திய தொகை ₹')),actions:[
+      TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),
+      FilledButton(onPressed:()async{final amount=_n(c.text);final left=_n(item['principal'])-_n(item['repaid']);if(amount<=0||amount>left){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('தொகையை சரிபார்க்கவும்')));return;}item['repaid']=_n(item['repaid'])+amount;data['repayments']!.add({'name':item['name'],'amount':amount,'date':DateTime.now().toIso8601String()});await _save();if(ctx.mounted)Navigator.pop(ctx);},child:const Text('Save repayment'))
+    ]));
+  }
+
+  Future<void> _addEmi() async {
+    final name=TextEditingController(), amount=TextEditingController(), note=TextEditingController();
+    DateTime due=DateTime.now().add(const Duration(days:30));
+    await showDialog(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,refresh)=>AlertDialog(title:const Text('EMI / Bill சேர்க்கவும்'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+      TextField(controller:name,decoration:const InputDecoration(labelText:'Loan / Bill பெயர்')),
+      TextField(controller:amount,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'தொகை ₹')),
+      TextField(controller:note,decoration:const InputDecoration(labelText:'குறிப்பு')),
+      ListTile(title:Text('Due Date: '+_date(due.toIso8601String())),trailing:const Icon(Icons.calendar_month),onTap:()async{final d=await _pick(due);if(d!=null)refresh(()=>due=d);}),
+    ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),FilledButton(onPressed:()async{if(name.text.trim().isEmpty||_n(amount.text)<=0)return;data['emi']!.add({'name':name.text.trim(),'amount':_n(amount.text),'note':note.text,'due':due.toIso8601String(),'paid':false});await _save();if(ctx.mounted)Navigator.pop(ctx);},child:const Text('Save'))])));
+  }
+
+  Future<void> _addReminder() async {
+    final title=TextEditingController(), detail=TextEditingController();
+    DateTime when=DateTime.now().add(const Duration(days:1));
+    await showDialog(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,refresh)=>AlertDialog(title:const Text('புதிய Reminder'),content:Column(mainAxisSize:MainAxisSize.min,children:[
+      TextField(controller:title,decoration:const InputDecoration(labelText:'Reminder')),
+      TextField(controller:detail,decoration:const InputDecoration(labelText:'விவரம்')),
+      ListTile(title:Text(_date(when.toIso8601String())),trailing:const Icon(Icons.calendar_month),onTap:()async{final d=await _pick(when);if(d!=null)refresh(()=>when=d);}),
+    ]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),FilledButton(onPressed:()async{if(title.text.trim().isEmpty)return;data['reminders']!.add({'title':title.text.trim(),'detail':detail.text,'date':when.toIso8601String(),'done':false});await _save();if(ctx.mounted)Navigator.pop(ctx);},child:const Text('Save'))])));
+  }
+
+  Future<void> _saveRoster() async {
+    if(roster.text.trim().isEmpty)return;
+    data['office']!.add({'text':roster.text.trim(),'date':DateTime.now().toIso8601String()});
+    roster.clear(); await _save();
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Roster saved. Names and shifts must be verified manually.')));
+  }
+
+  Future<void> _backup() async {
+    final value=jsonEncode({'app':'Balu Mass Smart AI','version':2,'data':data});
+    await Clipboard.setData(ClipboardData(text:value));
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Backup JSON copied. Notes-ல் பாதுகாப்பாக சேமிக்கவும்.')));
+  }
+  Future<void> _restore() async {
+    final c=TextEditingController();
+    await showDialog(context:context,builder:(ctx)=>AlertDialog(title:const Text('Backup Restore'),content:TextField(controller:c,maxLines:6,decoration:const InputDecoration(hintText:'Backup JSON paste செய்யவும்')),actions:[
+      TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),
+      FilledButton(onPressed:()async{try{final root=jsonDecode(c.text) as Map<String,dynamic>;final saved=Map<String,dynamic>.from(root['data'] as Map);for(final k in data.keys){if(saved[k] is List)data[k]= (saved[k] as List).map((e)=>Map<String,dynamic>.from(e as Map)).toList();}await _save();if(ctx.mounted)Navigator.pop(ctx);}catch(_){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Backup JSON சரியில்லை')));}},child:const Text('Restore'))
+    ]));
+  }
+
+  double get _lent => data['money']!.where((e)=>e['type']=='கொடுத்த கடன்').fold(0.0,(s,e)=>s+_n(e['principal'])-_n(e['repaid']));
+  double get _borrowed => data['money']!.where((e)=>e['type']=='வாங்கிய கடன்').fold(0.0,(s,e)=>s+_n(e['principal'])-_n(e['repaid']));
+  double _interest(Map<String,dynamic> e) {
+    final d=DateTime.tryParse(e['date'] ?? '') ?? DateTime.now();
+    final days=DateTime.now().difference(d).inDays.clamp(0,999999);
+    return _n(e['principal'])*_n(e['rate'])*days/(100*365);
   }
 
   @override
   Widget build(BuildContext context) {
-    final pages = [
-      dashboard(),
-      modulePage('Money Management', 'money'),
-      modulePage('EMI & Bills', 'emi'),
-      modulePage('Office Management', 'office'),
-      modulePage('Reminders', 'reminders'),
-    ];
-
+    final pages=[_home(),_money(),_emi(),_office(),_alerts()];
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('✦ Balu Mass Smart AI'),
-      ),
-      body: pages[selected],
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: selected,
-        onDestinationSelected: (value) {
-          setState(() => selected = value);
-        },
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home), label: 'Home'),
-          NavigationDestination(
-            icon: Icon(Icons.account_balance_wallet), label: 'Money'),
-          NavigationDestination(
-            icon: Icon(Icons.calendar_month), label: 'EMI'),
-          NavigationDestination(
-            icon: Icon(Icons.business), label: 'Office'),
-          NavigationDestination(
-            icon: Icon(Icons.notifications), label: 'Alerts'),
-        ],
-      ),
+      appBar:AppBar(title:const Text('✦ Balu Mass Smart AI'),actions:[PopupMenuButton<String>(onSelected:(v)=>v=='backup'?_backup():_restore(),itemBuilder:(_)=>const [PopupMenuItem(value:'backup',child:Text('Backup – Copy JSON')),PopupMenuItem(value:'restore',child:Text('Restore JSON'))])]),
+      body:loading?const Center(child:CircularProgressIndicator()):pages[tab],
+      bottomNavigationBar:NavigationBar(selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:const [
+        NavigationDestination(icon:Icon(Icons.home),label:'Home'),
+        NavigationDestination(icon:Icon(Icons.account_balance_wallet),label:'Money'),
+        NavigationDestination(icon:Icon(Icons.calendar_month),label:'EMI'),
+        NavigationDestination(icon:Icon(Icons.business),label:'Office'),
+        NavigationDestination(icon:Icon(Icons.notifications),label:'Alerts'),
+      ]),
     );
   }
 
-  Widget dashboard() {
-    return ListView(
-      padding: const EdgeInsets.all(18),
-      children: [
-        const Text(
-          'வணக்கம் Balu! 👋',
-          style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 8),
-        const Text('Your Personal Smart Assistant'),
-        const SizedBox(height: 20),
-        ...[
-          ['Money Management', Icons.wallet, 1],
-          ['EMI & Bills', Icons.calendar_month, 2],
-          ['Office Management', Icons.business, 3],
-          ['Reminders', Icons.notifications, 4],
-        ].map((item) => Card(
-          child: ListTile(
-            leading: Icon(item[1] as IconData, color: Colors.cyan),
-            title: Text(item[0] as String),
-            trailing: const Icon(Icons.arrow_forward_ios),
-            onTap: () => setState(
-              () => selected = item[2] as int,
-            ),
-          ),
-        )),
-        const SizedBox(height: 15),
-        const Card(
-          child: ListTile(
-            leading: Icon(Icons.mic, color: Colors.cyan),
-            title: Text('Balu Voice Assistant'),
-            subtitle: Text('Tamil Voice – Next development stage'),
-          ),
-        ),
-      ],
-    );
-  }
+  Widget _stat(String title,String value,IconData icon)=>Card(child:Padding(padding:const EdgeInsets.all(13),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Icon(icon,color:Colors.cyan),const SizedBox(height:7),Text(title,style:const TextStyle(fontSize:12)),Text(value,style:const TextStyle(fontWeight:FontWeight.bold,fontSize:16))])));
+  Widget _home()=>ListView(padding:const EdgeInsets.all(18),children:[
+    const Text('வணக்கம் Balu! 👋',style:TextStyle(fontSize:27,fontWeight:FontWeight.bold)),
+    const Text('Your Personal Smart Assistant'),
+    const SizedBox(height:16),
+    Row(children:[Expanded(child:_stat('கொடுத்த கடன்',_rs(_lent),Icons.call_made)),Expanded(child:_stat('வாங்கிய கடன்',_rs(_borrowed),Icons.call_received))]),
+    Row(children:[Expanded(child:_stat('Pending EMI',data['emi']!.where((e)=>e['paid']!=true).length.toString(),Icons.event)),Expanded(child:_stat('Active Reminders',data['reminders']!.where((e)=>e['done']!=true).length.toString(),Icons.alarm))]),
+    const SizedBox(height:12),
+    ...[['Money Management',Icons.wallet,1],['EMI & Bills',Icons.calendar_month,2],['Office Management',Icons.business,3],['Reminders',Icons.notifications,4]].map((e)=>Card(child:ListTile(leading:Icon(e[1] as IconData,color:Colors.cyan),title:Text(e[0] as String),trailing:const Icon(Icons.chevron_right),onTap:()=>setState(()=>tab=e[2] as int)))),
+    const Card(child:ListTile(leading:Icon(Icons.mic,color:Colors.cyan),title:Text('Balu Voice Assistant'),subtitle:Text('Tamil voice / Hey Balu – native integration pending'))),
+    const Card(child:ListTile(leading:Icon(Icons.info_outline),title:Text('Call & WhatsApp alerts'),subtitle:Text('Requires Android notification and phone permissions; not active in this build.'))),
+  ]);
 
-  Widget modulePage(String title, String key) {
-    final items = records[key] ?? [];
+  Widget _money()=>ListView(padding:const EdgeInsets.all(16),children:[
+    const Text('Money Management',style:TextStyle(fontSize:23,fontWeight:FontWeight.bold)),
+    Row(children:[Expanded(child:_stat('கொடுத்த கடன்',_rs(_lent),Icons.call_made)),Expanded(child:_stat('வாங்கிய கடன்',_rs(_borrowed),Icons.call_received))]),
+    FilledButton.icon(onPressed:_addMoney,icon:const Icon(Icons.add),label:const Text('புதிய பண பதிவு')),
+    ...data['money']!.map((e){final left=(_n(e['principal'])-_n(e['repaid'])).clamp(0,double.infinity);final gold=e['type']=='Gold Loan';return Card(child:ListTile(isThreeLine:true,title:Text(e['type']+' – '+e['name']),subtitle:Text('Principal: '+_rs(e['principal'])+'\nBalance: '+_rs(left)+(gold?'\nSimple interest till today: '+_rs(_interest(e)):'')),trailing:PopupMenuButton<String>(onSelected:(v)async{if(v=='repay')await _repay(e);if(v=='delete'){data['money']!.remove(e);await _save();}},itemBuilder:(_)=>const [PopupMenuItem(value:'repay',child:Text('Repayment')),PopupMenuItem(value:'delete',child:Text('Delete'))])));}),
+    if(data['money']!.isEmpty)const Padding(padding:EdgeInsets.all(20),child:Text('பண பதிவு இல்லை')),
+    const Divider(),const Text('Repayment History',style:TextStyle(fontWeight:FontWeight.bold)),
+    ...data['repayments']!.map((e)=>ListTile(dense:true,title:Text(e['name']),subtitle:Text(_date(e['date'])),trailing:Text(_rs(e['amount'])))),
+  ]);
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Text(title, style: const TextStyle(
-          fontSize: 23, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 15),
-        FilledButton.icon(
-          onPressed: () => addRecord(key),
-          icon: const Icon(Icons.add),
-          label: const Text('Add New'),
-        ),
-        const SizedBox(height: 15),
-        ...items.map((item) => Card(
-          child: ListTile(
-            title: Text(item['name'] ?? ''),
-            subtitle: Text(item['amount'] ?? ''),
-            leading: const Icon(Icons.receipt_long),
-          ),
-        )),
-      ],
-    );
-  }
+  Widget _emi()=>ListView(padding:const EdgeInsets.all(16),children:[
+    const Text('EMI & Bills',style:TextStyle(fontSize:23,fontWeight:FontWeight.bold)),
+    const Text('Due date reminder indicators: 10 / 5 / 3 days. Background notifications are not enabled yet.'),
+    FilledButton.icon(onPressed:_addEmi,icon:const Icon(Icons.add),label:const Text('Add EMI / Bill')),
+    ...data['emi']!.map((e){final days=_days(e['due']);final paid=e['paid']==true;final status=paid?'Paid':days<0?'Overdue':days==0?'Due today':(days<=10?'Due in '+days.toString()+' days':'Upcoming');return Card(child:ListTile(isThreeLine:true,title:Text(e['name']),subtitle:Text(_rs(e['amount'])+' • Due '+_date(e['due'])+'\n'+(e['note']??'')+' • '+status),leading:Icon(paid?Icons.check_circle:Icons.event,color:paid?Colors.green:(days<=5?Colors.orange:Colors.cyan)),trailing:PopupMenuButton<String>(onSelected:(v)async{if(v=='toggle'){e['paid']=!paid;await _save();}if(v=='delete'){data['emi']!.remove(e);await _save();}},itemBuilder:(_)=>[PopupMenuItem(value:'toggle',child:Text(paid?'Mark unpaid':'Mark paid')),const PopupMenuItem(value:'delete',child:Text('Delete'))])));}),
+    if(data['emi']!.isEmpty)const Padding(padding:EdgeInsets.all(20),child:Text('EMI / Bill பதிவு இல்லை')),
+  ]);
+
+  Widget _office()=>ListView(padding:const EdgeInsets.all(16),children:[
+    const Text('Office Management',style:TextStyle(fontSize:23,fontWeight:FontWeight.bold)),
+    const Text('WhatsApp C1 / C2 roster message paste செய்து சேமிக்கவும். Auto attendance parsing and Google Sheets sync are not connected yet.'),
+    const SizedBox(height:8),
+    TextField(controller:roster,minLines:5,maxLines:10,decoration:const InputDecoration(border:OutlineInputBorder(),hintText:'Work Activity Planned For The Day... roster paste செய்யவும்')),
+    FilledButton.icon(onPressed:_saveRoster,icon:const Icon(Icons.save),label:const Text('Save Roster')),
+    const Divider(),const Text('Saved Roster History',style:TextStyle(fontWeight:FontWeight.bold)),
+    ...data['office']!.reversed.map((e)=>Card(child:ExpansionTile(title:Text(_date(e['date'])),subtitle:Text((e['text'] as String).split('\n').first),children:[Padding(padding:const EdgeInsets.all(12),child:SelectableText(e['text']))]))),
+  ]);
+
+  Widget _alerts()=>ListView(padding:const EdgeInsets.all(16),children:[
+    const Text('Reminders & Alerts',style:TextStyle(fontSize:23,fontWeight:FontWeight.bold)),
+    FilledButton.icon(onPressed:_addReminder,icon:const Icon(Icons.add_alarm),label:const Text('Add Reminder')),
+    ...data['reminders']!.map((e)=>Card(child:CheckboxListTile(value:e['done']==true,title:Text(e['title']),subtitle:Text(_date(e['date'])+' • '+(e['detail']??'')),onChanged:(v)async{e['done']=v??false;await _save();}))),
+    if(data['reminders']!.isEmpty)const Padding(padding:EdgeInsets.all(20),child:Text('Reminder இல்லை')),
+    const Divider(),const Text('Upcoming EMI Alerts',style:TextStyle(fontWeight:FontWeight.bold)),
+    ...data['emi']!.where((e)=>e['paid']!=true && _days(e['due'])<=10).map((e)=>ListTile(leading:const Icon(Icons.warning_amber,color:Colors.orange),title:Text(e['name']),subtitle:Text(_days(e['due']).toString()+' days • '+_date(e['due'])),trailing:Text(_rs(e['amount'])))),
+  ]);
 }
