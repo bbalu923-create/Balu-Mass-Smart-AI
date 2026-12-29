@@ -163,6 +163,29 @@ class _MainPageState extends State<MainPage> {
     }
   }
 
+  Future<void> _listenWhatsAppReply() async {
+    try {
+      final pending = await _alertChannel.invokeMethod<String>('getPendingWhatsApp') ?? '';
+      if (pending.trim().isEmpty) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('புதிய WhatsApp மெசேஜ் நிலுவையில் இல்லை')));
+        return;
+      }
+      final reply = (await _alertChannel.invokeMethod<String>('listenForWhatsAppReply') ?? '').toLowerCase();
+      const yesWords = ['சொல்லு', 'சொல்லுங்கள்', 'படி', 'படிக்க', 'ஆமாம்', 'ஆம்', 'ok', 'okay', 'yes'];
+      const noWords = ['வேண்டாம்', 'பிறகு', 'நிறுத்து', 'இல்லை', 'no'];
+      if (yesWords.any(reply.contains)) {
+        await _alertChannel.invokeMethod('readPendingWhatsApp');
+      } else if (noWords.any(reply.contains)) {
+        await _alertChannel.invokeMethod('dismissPendingWhatsApp');
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('சரி, மெசேஜ் படிக்கப்படவில்லை.')));
+      } else if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('“சொல்லு” அல்லது “வேண்டாம்” என்று தெளிவாகச் சொல்லுங்கள்.')));
+      }
+    } on PlatformException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message ?? 'Voice recognition கிடைக்கவில்லை')));
+    }
+  }
+
   Future<void> _loadNativeAlerts() async {
     try {
       final raw = await _alertChannel.invokeMethod<String>('getEvents');
@@ -300,6 +323,9 @@ class _MainPageState extends State<MainPage> {
       const SizedBox(height: 12),
       SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: _openAlertAccess, icon: const Icon(Icons.settings), label: const Text('Enable Notification Access'))),
       OutlinedButton.icon(onPressed: _refreshNativeAlerts, icon: const Icon(Icons.refresh), label: const Text('Refresh Alert History')),
+      const SizedBox(height: 8),
+      FilledButton.icon(onPressed: _listenWhatsAppReply, icon: const Icon(Icons.mic), label: const Text('மெசேஜ் படிக்க குரலில் பதில் சொல்லுங்கள்')),
+      const Text('புதிய WhatsApp மெசேஜ் வந்ததும் ஆப் திறந்து இந்த பொத்தானை அழுத்தி “சொல்லு” அல்லது “வேண்டாம்” என்று சொல்லுங்கள். பின்னணியில் தானாக microphone கேட்காது.', style: TextStyle(fontSize: 12, color: Colors.white70)),
       const SizedBox(height: 8),
       Text('Saved alerts: ' + nativeAlerts.length.toString(), style: const TextStyle(color: Colors.cyan)),
       ...nativeAlerts.take(20).map((e) => ListTile(dense: true, leading: Icon(e['type'] == 'WhatsApp' ? Icons.chat : Icons.call_missed, color: Colors.cyan), title: Text((e['type'] ?? 'Alert').toString() + ': ' + (e['title'] ?? '').toString()), subtitle: Text((e['body'] ?? '').toString(), maxLines: 2, overflow: TextOverflow.ellipsis))),
