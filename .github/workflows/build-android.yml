@@ -121,6 +121,26 @@ jobs:
                   }
               }
 
+              // Keep the original contact name in notification history, but remove emoji
+              // and decorative symbols from the text sent to Android Text-to-Speech.
+              private fun cleanForSpeech(input: String): String {
+                  val out = StringBuilder()
+                  input.codePoints().forEach { cp ->
+                      val emojiOrDecoration =
+                          cp in 0x1F000..0x1FAFF ||
+                          cp in 0x2600..0x27BF ||
+                          cp in 0x1F3FB..0x1F3FF ||
+                          cp in 0xE0020..0xE007F ||
+                          cp == 0xFE0E || cp == 0xFE0F ||
+                          cp == 0x200D || cp == 0x20E3
+                      if (!emojiOrDecoration) out.appendCodePoint(cp)
+                  }
+                  return out.toString()
+                      .replace(Regex("[•·|]+"), " ")
+                      .replace(Regex("\\s+"), " ")
+                      .trim()
+              }
+
               private fun speakNow(message: String) {
                   val engine = speaker
                   if (!ttsReady || engine == null) {
@@ -166,7 +186,12 @@ jobs:
                       (title + " " + body).lowercase().let { it.contains("missed") || it.contains("தவற") }
                   if (!isWhatsApp && !isCall) return
                   val kind = if (isWhatsApp) "WhatsApp" else "Missed Call"
-                  val spoken = if (isWhatsApp) "வாட்ஸ்அப்பில் $title அவரிடமிருந்து செய்தி வந்துள்ளது. $body" else "தவறிய அழைப்பு. $title. $body"
+                  val speechTitle = cleanForSpeech(title)
+                  val speechBody = cleanForSpeech(body)
+                  val spoken = if (isWhatsApp) {
+                      if (speechTitle.isBlank()) "வாட்ஸ்அப்பில் புதிய செய்தி வந்துள்ளது. $speechBody"
+                      else "வாட்ஸ்அப்பில் $speechTitle அவரிடமிருந்து செய்தி வந்துள்ளது. $speechBody"
+                  } else "தவறிய அழைப்பு. $speechTitle. $speechBody"
                   val prefs = getSharedPreferences("balu_alerts", MODE_PRIVATE)
                   val old = try { JSONArray(prefs.getString("events", "[]")) } catch (_: Exception) { JSONArray() }
                   val item = JSONObject().put("type", kind).put("title", title).put("body", body)
