@@ -336,25 +336,37 @@ jobs:
                               .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
                               .trim()
                               .replace(Regex("\\s+"), " ")
-                      // Private one-to-one chats are spoken automatically. Group messages
-                      // still create a phone notification, but are not read aloud.
+                      // Group notifications and WhatsApp multi-chat summaries are notification-only.
+                      // For private chats, announce the sender every time; read the message text
+                      // only when it contains an urgent/call-me/leave-request keyword.
                       val isGroupLike = body.contains(":") || title.contains(" (") ||
                           title.equals("WhatsApp Group", ignoreCase = true)
+                      val isMultiChatSummary = Regex(
+                          "(?i).*\\b(messages? from \\d+ chats?|\\d+ messages? from \\d+ chats?|new messages? from \\d+ chats?).*"
+                      ).matches(title + " " + body)
                       val audio = getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
                       val hasEarphone = audio.isWiredHeadsetOn || audio.isBluetoothA2dpOn || audio.isBluetoothScoOn
                       val allowedByEarphone = !earphoneOnly || hasEarphone
-                      val shouldSpeak = when (mode) {
-                          "normal" -> false
-                          "summary" -> false
-                          "full" -> true
-                          else -> !isGroupLike
-                      } && allowedByEarphone
-                      if (isGroupLike) {
+                      val normalizedBody = normalizeForMatch(speechBody)
+                      val urgentPhrases = listOf(
+                          "urgent", "emergency", "immediate", "call me", "please call",
+                          "leave request", "request leave", "need leave", "sick leave",
+                          "அவசரம்", "அவசரமாக", "உடனே", "முக்கியம்", "கால் மீ",
+                          "எனக்கு லீவு வேண்டும்", "லீவு வேண்டும்", "லீவு ரெக்வெஸ்ட்",
+                          "விடுப்பு வேண்டும்", "விடுப்பு கேட்கிறேன்"
+                      )
+                      val hasUrgentPhrase = urgentPhrases.any { normalizeForMatch(it) in normalizedBody } ||
+                          urgentWords.any { normalizeForMatch(it) in normalizedBody }
+                      val shouldSpeak = mode != "normal" && allowedByEarphone
+                      if (isGroupLike || isMultiChatSummary) {
                           alertImmediately(kind, title, body, spoken, false)
                       } else if (shouldSpeak) {
                           val sender = speechTitle.ifBlank { "ஒருவர்" }
-                          val messageText = speechBody.ifBlank { "புதிய மெசேஜ் அனுப்பியிருக்கிறார்கள்" }
-                          val speech = "பாலு, $sender உங்களுக்கு WhatsApp-ல் மெசேஜ் அனுப்பியிருக்காங்க. மெசேஜ்: $messageText"
+                          val speech = if (hasUrgentPhrase) {
+                              "பாலு, $sender உங்களுக்கு WhatsApp-ல் முக்கியமான மெசேஜ் அனுப்பியிருக்காங்க. மெசேஜ்: $speechBody"
+                          } else {
+                              "பாலு, $sender உங்களுக்கு WhatsApp-ல் மெசேஜ் அனுப்பியிருக்காங்க."
+                          }
                           alertImmediately(kind, title, body, speech, true)
                       }
                   } else {
