@@ -353,7 +353,7 @@ class _MainPageState extends State<MainPage> {
           decoration: const InputDecoration(labelText: 'Voice Mode'),
           items: const [
             DropdownMenuItem(value: 'normal', child: Text('Normal – Voice வேண்டாம்')),
-            DropdownMenuItem(value: 'smart', child: Text('Smart – முக்கியமானது மட்டும்')),
+            DropdownMenuItem(value: 'smart', child: Text('Personal Chat Voice – தனிப்பட்ட மெசேஜ் எல்லாம்')),
             DropdownMenuItem(value: 'summary', child: Text('Summary – Group தகவல் மட்டும்')),
             DropdownMenuItem(value: 'full', child: Text('Full Voice – எல்லா மெசேஜ்களும்')),
           ],
