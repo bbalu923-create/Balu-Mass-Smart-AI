@@ -401,7 +401,7 @@ jobs:
                           val speech = if (hasUrgentPhrase) {
                               "Boss, உங்களுக்கு $sender-இடமிருந்து முக்கியமான WhatsApp மெசேஜ் வந்திருக்கிறது. மெசேஜ்: $speechBody"
                           } else {
-                              "Boss, உங்களுக்கு $sender-இடமிருந்து ஒரு மெசேஜ் வந்திருக்கிறது."
+                              "Boss, $sender உங்களுக்கு ஒரு மெசேஜ் அனுப்பியிருக்காங்க."
                           }
                           alertImmediately(kind, title, body, speech, true)
                       }
