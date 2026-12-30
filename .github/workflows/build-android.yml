@@ -215,7 +215,7 @@ jobs:
                   engine.speak(message, TextToSpeech.QUEUE_ADD, null, "balu_" + System.currentTimeMillis())
               }
 
-              private fun alertImmediately(kind: String, title: String, body: String, spoken: String) {
+              private fun alertImmediately(kind: String, title: String, body: String, spoken: String, speak: Boolean = true) {
                   val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                   val notification = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                       Notification.Builder(this, channelId)
@@ -231,8 +231,8 @@ jobs:
                       .setCategory(Notification.CATEGORY_MESSAGE)
                       .setPriority(Notification.PRIORITY_MAX)
                   manager.notify((System.currentTimeMillis() % Int.MAX_VALUE).toInt(), notification.build())
-                  // Queue until the TTS engine has confirmed that a voice is available.
-                  speakNow(spoken)
+                  // Queue only when Smart Control decides that this message deserves speech.
+                  if (speak) speakNow(spoken)
               }
 
               private fun scheduleMissedCallReminder(number: String, title: String, body: String) {
@@ -307,7 +307,7 @@ jobs:
                   val spoken = if (isWhatsApp) {
                       val pendingText = if (speechTitle.isBlank()) speechBody else "$speechTitle அவரிடமிருந்து. $speechBody"
                       getSharedPreferences("balu_pending", MODE_PRIVATE).edit().putString("message", pendingText).apply()
-                      "பாலு, உங்களுக்கு WhatsApp-ல் ஒரு புதிய மெசேஜ் வந்திருக்கு. அதை நான் படிச்சுச் சொல்லவா? ஆப் திறந்து Listen அழுத்தி சொல்லுங்கள்."
+                      pendingText
                   } else {
                       val caller = if (speechBody.isNotBlank()) speechBody else speechTitle
                       "பாலு, உங்களுக்கு $caller அவர்களிடமிருந்து மிஸ்டு கால் வந்திருக்கிறது. அவருக்கு நீங்கள் திரும்ப கால் செய்ய வேண்டுமா?"
@@ -319,7 +319,39 @@ jobs:
                   val next = JSONArray().put(item)
                   for (i in 0 until minOf(old.length(), 49)) next.put(old.getJSONObject(i))
                   prefs.edit().putString("events", next.toString()).apply()
-                  alertImmediately(kind, title, body, spoken)
+                  if (isWhatsApp) {
+                      val settings = getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
+                      val mode = settings.getString("flutter.balu_whatsapp_mode", "smart") ?: "smart"
+                      val urgentOn = settings.getBoolean("flutter.balu_urgent_voice", true)
+                      val groupOn = settings.getBoolean("flutter.balu_group_summary", true)
+                      val earphoneOnly = settings.getBoolean("flutter.balu_earphone_only", false)
+                      val priorities = (settings.getString("flutter.balu_priority_contacts", "") ?: "")
+                          .split(",").map { it.trim().lowercase() }.filter { it.isNotBlank() }
+                      val urgentWords = (settings.getString("flutter.balu_urgent_words", "urgent, emergency, immediate, call me, அவசரம், உடனே, முக்கியம்") ?: "")
+                          .split(",").map { it.trim().lowercase() }.filter { it.isNotBlank() }
+                      val combined = (title + " " + body).lowercase()
+                      val isPriority = priorities.any { combined.contains(it) }
+                      val isUrgent = urgentWords.any { combined.contains(it) }
+                      val isGroupLike = body.contains(":") || title.contains(" (")
+                      val audio = getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+                      val hasEarphone = audio.isWiredHeadsetOn || audio.isBluetoothA2dpOn || audio.isBluetoothScoOn
+                      val allowedByEarphone = !earphoneOnly || hasEarphone
+                      val shouldSpeak = when (mode) {
+                          "normal" -> false
+                          "full" -> true
+                          "summary" -> groupOn && isGroupLike
+                          else -> allowedByEarphone && ((urgentOn && isUrgent) || isPriority)
+                      } && allowedByEarphone
+                      if (shouldSpeak) {
+                          val speech = when (mode) {
+                              "summary" -> "பாலு, WhatsApp Group-ல் புதிய மெசேஜ் வந்துள்ளது."
+                              else -> if (isPriority) "பாலு, முக்கியமான WhatsApp மெசேஜ். $spoken" else "பாலு, அவசர WhatsApp மெசேஜ். $spoken"
+                          }
+                          alertImmediately(kind, title, body, speech, true)
+                      }
+                  } else {
+                      alertImmediately(kind, title, body, spoken, true)
+                  }
               }
 
               override fun onDestroy() {
