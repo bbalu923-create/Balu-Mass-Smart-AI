@@ -298,19 +298,22 @@ jobs:
                   // Suppress repeated WhatsApp notification callbacks for the same message,
                   // even when another chat notification arrived between the duplicate callbacks.
                   val dedupePrefs = getSharedPreferences("balu_notification_dedupe", MODE_PRIVATE)
-                  val fingerprint = (sbn.key + "|" + title + "|" + body).hashCode().toString()
+                  val isWhatsAppPackage = pkg == "com.whatsapp" || pkg == "com.whatsapp.w4b"
+                  // WhatsApp may repost an old chat preview when a different group/chat arrives.
+                  // Use stable notification content rather than sbn.key, which can change on repost.
+                  val stableText = (title + "|" + body).lowercase(Locale.ROOT)
+                      .replace(Regex("\\s+"), " ").trim()
+                  val fingerprint = (pkg + "|" + stableText).hashCode().toString()
                   val now = System.currentTimeMillis()
+                  val dedupeWindow = if (isWhatsAppPackage) 24 * 60 * 60_000L else 60_000L
                   val seenAt = dedupePrefs.getLong("seen_" + fingerprint, 0L)
-                  if (seenAt > 0L && now - seenAt < 60_000L) return
-                  dedupePrefs.edit()
-                      .putLong("seen_" + fingerprint, now)
-                      .putLong("last_cleanup", now)
-                      .apply()
-                  // Keep this small preference store bounded; old entries cannot suppress new alerts.
-                  if (now - dedupePrefs.getLong("last_cleanup_run", 0L) > 10 * 60_000L) {
+                  if (seenAt > 0L && now - seenAt < dedupeWindow) return
+                  dedupePrefs.edit().putLong("seen_" + fingerprint, now).apply()
+                  // Remove stale fingerprints daily so the preference store remains bounded.
+                  if (now - dedupePrefs.getLong("last_cleanup_run", 0L) > 24 * 60 * 60_000L) {
                       val editor = dedupePrefs.edit()
                       for ((key, value) in dedupePrefs.all) {
-                          if (key.startsWith("seen_") && value is Long && now - value > 10 * 60_000L) {
+                          if (key.startsWith("seen_") && value is Long && now - value > 48 * 60 * 60_000L) {
                               editor.remove(key)
                           }
                       }
@@ -371,12 +374,15 @@ jobs:
                       // Group notifications and WhatsApp multi-chat summaries are notification-only.
                       // For private chats, announce the sender every time; read the message text
                       // only when it contains an urgent/call-me/leave-request keyword.
+                      val isBundledPreview = body.contains("\\n") ||
+                          body.lines().count { it.contains(":") } > 1 ||
+                          Regex("(?i)\\b\\d+\\s+(new\\s+)?messages?\\b").containsMatchIn(title + " " + body)
                       val isGroupLike = isGroupConversation ||
                           conversationTitle.isNotBlank() ||
                           (subText.isNotBlank() && !subText.equals("WhatsApp", ignoreCase = true) &&
                               !subText.equals("WhatsApp Business", ignoreCase = true)) ||
                           body.contains(":") || title.contains(" (") ||
-                          title.equals("WhatsApp Group", ignoreCase = true)
+                          title.equals("WhatsApp Group", ignoreCase = true) || isBundledPreview
                       val isMultiChatSummary = Regex(
                           "(?i).*\\b(messages? from \\d+ chats?|\\d+ messages? from \\d+ chats?|new messages? from \\d+ chats?).*"
                       ).matches(title + " " + body)
