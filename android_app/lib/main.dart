@@ -58,12 +58,18 @@ class _MainPageState extends State<MainPage> {
   };
   final roster = TextEditingController();
   List<Map<String, dynamic>> nativeAlerts = [];
+  String whatsappMode = 'smart';
+  bool urgentVoice = true;
+  bool groupSummary = true;
+  bool earphoneOnly = false;
+  final priorityContacts = TextEditingController();
+  final urgentWords = TextEditingController(text: 'urgent, emergency, immediate, call me, அவசரம், உடனே, முக்கியம்');
   static const MethodChannel _alertChannel = MethodChannel('com.balumass.smart/alerts');
 
   @override
   void initState() { super.initState(); _load(); }
   @override
-  void dispose() { roster.dispose(); super.dispose(); }
+  void dispose() { roster.dispose(); priorityContacts.dispose(); urgentWords.dispose(); super.dispose(); }
 
   Future<void> _load() async {
     final p = await SharedPreferences.getInstance();
@@ -77,6 +83,12 @@ class _MainPageState extends State<MainPage> {
         }
       } catch (_) {}
     }
+    whatsappMode = p.getString('balu_whatsapp_mode') ?? 'smart';
+    urgentVoice = p.getBool('balu_urgent_voice') ?? true;
+    groupSummary = p.getBool('balu_group_summary') ?? true;
+    earphoneOnly = p.getBool('balu_earphone_only') ?? false;
+    priorityContacts.text = p.getString('balu_priority_contacts') ?? '';
+    urgentWords.text = p.getString('balu_urgent_words') ?? urgentWords.text;
     await _loadNativeAlerts();
     if (mounted) setState(() => loading = false);
   }
@@ -314,18 +326,66 @@ class _MainPageState extends State<MainPage> {
     ...data['office']!.reversed.map((e)=>Card(child:ExpansionTile(title:Text(_date(e['date'])),subtitle:Text((e['text'] as String).split('\n').first),children:[Padding(padding:const EdgeInsets.all(12),child:SelectableText(e['text']))]))),
   ]);
 
+  Future<void> _saveWhatsAppSettings() async {
+    final p = await SharedPreferences.getInstance();
+    await p.setString('balu_whatsapp_mode', whatsappMode);
+    await p.setBool('balu_urgent_voice', urgentVoice);
+    await p.setBool('balu_group_summary', groupSummary);
+    await p.setBool('balu_earphone_only', earphoneOnly);
+    await p.setString('balu_priority_contacts', priorityContacts.text.trim());
+    await p.setString('balu_urgent_words', urgentWords.text.trim());
+    if (mounted) {
+      setState(() {});
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('WhatsApp Smart Settings சேமிக்கப்பட்டது')));
+    }
+  }
+
+  Widget _whatsAppSmartSettings() => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Row(children: [Icon(Icons.psychology, color: Colors.cyan), SizedBox(width: 9), Expanded(child: Text('WhatsApp Smart Control', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)))]),
+        const SizedBox(height: 8),
+        const Text('எத்தனை மெசேஜ் வந்தாலும் தேவையில்லாமல் ஒவ்வொன்றாகப் பேசுவதை கட்டுப்படுத்தலாம்.'),
+        const SizedBox(height: 12),
+        DropdownButtonFormField<String>(
+          value: whatsappMode,
+          decoration: const InputDecoration(labelText: 'Voice Mode'),
+          items: const [
+            DropdownMenuItem(value: 'normal', child: Text('Normal – Voice வேண்டாம்')),
+            DropdownMenuItem(value: 'smart', child: Text('Smart – முக்கியமானது மட்டும்')),
+            DropdownMenuItem(value: 'summary', child: Text('Summary – Group தகவல் மட்டும்')),
+            DropdownMenuItem(value: 'full', child: Text('Full Voice – எல்லா மெசேஜ்களும்')),
+          ],
+          onChanged: (v) => setState(() => whatsappMode = v ?? 'smart'),
+        ),
+        const SizedBox(height: 8),
+        SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Urgent Message Voice'), subtitle: const Text('அவசர வார்த்தைகள் இருந்தால் மட்டும் பேசும்'), value: urgentVoice, onChanged: (v) => setState(() => urgentVoice = v)),
+        SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Group Summary Voice'), subtitle: const Text('Group மெசேஜ்களுக்கு சுருக்கமான அறிவிப்பு'), value: groupSummary, onChanged: (v) => setState(() => groupSummary = v)),
+        SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Earphone Only'), subtitle: const Text('Earphone இணைந்திருக்கும்போது மட்டுமே Voice'), value: earphoneOnly, onChanged: (v) => setState(() => earphoneOnly = v)),
+        const SizedBox(height: 8),
+        TextField(controller: priorityContacts, decoration: const InputDecoration(labelText: 'Priority Contacts', hintText: 'பெயர்களை comma வைத்து எழுதவும்')),
+        const SizedBox(height: 8),
+        TextField(controller: urgentWords, minLines: 2, maxLines: 3, decoration: const InputDecoration(labelText: 'Urgent Keywords', hintText: 'urgent, emergency, அவசரம்')),
+        const SizedBox(height: 12),
+        SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: _saveWhatsAppSettings, icon: const Icon(Icons.save), label: const Text('Save Smart Settings'))),
+      ]),
+    ),
+  );
+
   Widget _alerts()=>ListView(padding:const EdgeInsets.all(16),children:[
     const Text('Reminders & Alerts',style:TextStyle(fontSize:23,fontWeight:FontWeight.bold)),
+    _whatsAppSmartSettings(),
     Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Row(children: [Icon(Icons.notifications_active, color: Colors.cyan), SizedBox(width: 10), Expanded(child: Text('Missed Call & WhatsApp Voice Alerts', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)))]),
+      const Row(children: [Icon(Icons.notifications_active, color: Colors.cyan), SizedBox(width: 10), Expanded(child: Text('Missed Call & WhatsApp Alerts', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)))]),
       const SizedBox(height: 8),
-      const Text('Notification Access ON செய்தால் WhatsApp notification மற்றும் Android-ல் வரும் missed-call notification-ஐ கண்டறிந்து Tamil voice-ல் வாசிக்க முயலும். Message preview உங்கள் போனிலேயே சேமிக்கப்படும்.'),
+      const Text('Notification Access ON செய்தால் WhatsApp notification preview-ஐ ஆப் கண்டறியும். Smart Mode-ல் urgent அல்லது priority message இருந்தால் மட்டுமே Voice Alert வரும்.'),
       const SizedBox(height: 12),
       SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: _openAlertAccess, icon: const Icon(Icons.settings), label: const Text('Enable Notification Access'))),
       OutlinedButton.icon(onPressed: _refreshNativeAlerts, icon: const Icon(Icons.refresh), label: const Text('Refresh Alert History')),
       const SizedBox(height: 8),
-      FilledButton.icon(onPressed: _listenWhatsAppReply, icon: const Icon(Icons.mic), label: const Text('மெசேஜ் படிக்க குரலில் பதில் சொல்லுங்கள்')),
-      const Text('புதிய WhatsApp மெசேஜ் வந்ததும் ஆப் திறந்து இந்த பொத்தானை அழுத்தி “சொல்லு” அல்லது “வேண்டாம்” என்று சொல்லுங்கள். பின்னணியில் தானாக microphone கேட்காது.', style: TextStyle(fontSize: 12, color: Colors.white70)),
+      FilledButton.icon(onPressed: _listenWhatsAppReply, icon: const Icon(Icons.mic), label: const Text('Pending Message-ஐ கேட்க Mic அழுத்தவும்')),
+      const Text('Voice reply manual-ஆக மட்டுமே தொடங்கும். பின்னணியில் microphone எப்போதும் கேட்காது.', style: TextStyle(fontSize: 12, color: Colors.white70)),
       const SizedBox(height: 8),
       Text('Saved alerts: ' + nativeAlerts.length.toString(), style: const TextStyle(color: Colors.cyan)),
       ...nativeAlerts.take(20).map((e) => ListTile(dense: true, leading: Icon(e['type'] == 'WhatsApp' ? Icons.chat : Icons.call_missed, color: Colors.cyan), title: Text((e['type'] ?? 'Alert').toString() + ': ' + (e['title'] ?? '').toString()), subtitle: Text((e['body'] ?? '').toString(), maxLines: 2, overflow: TextOverflow.ellipsis))),
