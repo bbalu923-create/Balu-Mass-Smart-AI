@@ -399,8 +399,26 @@ jobs:
                       )
                       val hasUrgentPhrase = urgentPhrases.any { normalizeForMatch(it) in normalizedBody } ||
                           urgentWords.any { normalizeForMatch(it) in normalizedBody }
+                      // Suppress obvious promotional, banking, OTP and automated business alerts.
+                      // Unknown numbers are still allowed when the message looks like a normal human chat.
+                      val adOrAutomatedTerms = listOf(
+                          "airtel", "bank", "banking", "credit card", "debit card", "loan offer",
+                          "personal loan", "pre-approved", " cashback", "cashback", "discount",
+                          "offer", "offers", "sale", "limited time", "unsubscribe", "promo",
+                          "promotion", "advertisement", "sponsored", "otp", "one time password",
+                          "transaction alert", "debited", "credited", "balance", "statement",
+                          "payment successful", "payment due", "bill due", "recharge",
+                          "அதிரடி சலுகை", "சலுகை", "விளம்பரம்", "தள்ளுபடி", "வங்கி பரிவர்த்தனை",
+                          "ஓடிபி", "ஒருமுறை கடவுச்சொல்", "ரீசார்ஜ்"
+                      )
+                      val normalizedTitle = normalizeForMatch(speechTitle)
+                      val normalizedMessage = normalizeForMatch(speechBody)
+                      val isBusinessOrPromo = adOrAutomatedTerms.any {
+                          normalizeForMatch(it) in normalizedTitle || normalizeForMatch(it) in normalizedMessage
+                      } || title.contains("WhatsApp Business", ignoreCase = true) ||
+                          title.contains("business account", ignoreCase = true)
                       val shouldSpeak = mode != "normal" && allowedByEarphone
-                      if (isGroupLike || isMultiChatSummary) {
+                      if (isGroupLike || isMultiChatSummary || isBusinessOrPromo) {
                           alertImmediately(kind, title, body, spoken, false)
                       } else if (shouldSpeak) {
                           val sender = speechTitle.ifBlank { "ஒருவர்" }
