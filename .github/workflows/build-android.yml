@@ -295,11 +295,27 @@ jobs:
                   // Read only the newest preview; BIG_TEXT/TEXT_LINES may contain older messages too.
                   val body = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
                   if (title.isBlank() && body.isBlank()) return
-                  // Ignore identical notification updates so the same message is not spoken repeatedly.
+                  // Suppress repeated WhatsApp notification callbacks for the same message,
+                  // even when another chat notification arrived between the duplicate callbacks.
                   val dedupePrefs = getSharedPreferences("balu_notification_dedupe", MODE_PRIVATE)
                   val fingerprint = (sbn.key + "|" + title + "|" + body).hashCode().toString()
-                  if (dedupePrefs.getString("last_" + pkg, "") == fingerprint) return
-                  dedupePrefs.edit().putString("last_" + pkg, fingerprint).apply()
+                  val now = System.currentTimeMillis()
+                  val seenAt = dedupePrefs.getLong("seen_" + fingerprint, 0L)
+                  if (seenAt > 0L && now - seenAt < 60_000L) return
+                  dedupePrefs.edit()
+                      .putLong("seen_" + fingerprint, now)
+                      .putLong("last_cleanup", now)
+                      .apply()
+                  // Keep this small preference store bounded; old entries cannot suppress new alerts.
+                  if (now - dedupePrefs.getLong("last_cleanup_run", 0L) > 10 * 60_000L) {
+                      val editor = dedupePrefs.edit()
+                      for ((key, value) in dedupePrefs.all) {
+                          if (key.startsWith("seen_") && value is Long && now - value > 10 * 60_000L) {
+                              editor.remove(key)
+                          }
+                      }
+                      editor.putLong("last_cleanup_run", now).apply()
+                  }
                   val isWhatsApp = pkg == "com.whatsapp" || pkg == "com.whatsapp.w4b"
                   val callText = (title + " " + body).lowercase()
                   val phonePackage = pkg.contains("dialer") || pkg.contains("phone") || pkg.contains("incall")
