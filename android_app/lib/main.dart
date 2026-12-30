@@ -62,6 +62,7 @@ class _MainPageState extends State<MainPage> {
   bool urgentVoice = true;
   bool groupSummary = true;
   bool earphoneOnly = false;
+  String voiceStyle = 'friendly_male';
   final priorityContacts = TextEditingController();
   final urgentWords = TextEditingController(text: 'urgent, emergency, immediate, call me, அவசரம், உடனே, முக்கியம்');
   static const MethodChannel _alertChannel = MethodChannel('com.balumass.smart/alerts');
@@ -87,6 +88,7 @@ class _MainPageState extends State<MainPage> {
     urgentVoice = p.getBool('balu_urgent_voice') ?? true;
     groupSummary = p.getBool('balu_group_summary') ?? true;
     earphoneOnly = p.getBool('balu_earphone_only') ?? false;
+    voiceStyle = p.getString('balu_voice_style') ?? 'friendly_male';
     priorityContacts.text = p.getString('balu_priority_contacts') ?? '';
     urgentWords.text = p.getString('balu_urgent_words') ?? urgentWords.text;
     await _loadNativeAlerts();
@@ -332,6 +334,7 @@ class _MainPageState extends State<MainPage> {
     await p.setBool('balu_urgent_voice', urgentVoice);
     await p.setBool('balu_group_summary', groupSummary);
     await p.setBool('balu_earphone_only', earphoneOnly);
+    await p.setString('balu_voice_style', voiceStyle);
     await p.setString('balu_priority_contacts', priorityContacts.text.trim());
     await p.setString('balu_urgent_words', urgentWords.text.trim());
     if (mounted) {
@@ -363,6 +366,21 @@ class _MainPageState extends State<MainPage> {
         SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Urgent Message Voice'), subtitle: const Text('அவசர வார்த்தைகள் இருந்தால் மட்டும் பேசும்'), value: urgentVoice, onChanged: (v) => setState(() => urgentVoice = v)),
         SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Group Summary Voice'), subtitle: const Text('Group மெசேஜ்களுக்கு சுருக்கமான அறிவிப்பு'), value: groupSummary, onChanged: (v) => setState(() => groupSummary = v)),
         SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Earphone Only'), subtitle: const Text('Earphone இணைந்திருக்கும்போது மட்டுமே Voice'), value: earphoneOnly, onChanged: (v) => setState(() => earphoneOnly = v)),
+        const SizedBox(height: 8),
+        DropdownButtonFormField<String>(
+          value: voiceStyle,
+          decoration: const InputDecoration(labelText: 'Assistant Voice Style'),
+          items: const [
+            DropdownMenuItem(value: 'deep_male', child: Text('1. ஆண் – Deep & Professional')),
+            DropdownMenuItem(value: 'friendly_male', child: Text('2. ஆண் – Friendly & Natural')),
+            DropdownMenuItem(value: 'soft_female', child: Text('3. பெண் – Soft & Natural')),
+          ],
+          onChanged: (v) => setState(() => voiceStyle = v ?? 'friendly_male'),
+        ),
+        const Padding(
+          padding: EdgeInsets.only(top: 5),
+          child: Text('Voice style உங்கள் மொபைலில் உள்ள Tamil TTS engine-ஐப் பொறுத்தது. Pitch / speed மாறும்; உண்மையான ஆண் அல்லது பெண் voice கிடைப்பது engine support-ஐப் பொறுத்தது.', style: TextStyle(fontSize: 11, color: Colors.white70)),
+        ),
         const SizedBox(height: 8),
         TextField(controller: priorityContacts, decoration: const InputDecoration(labelText: 'Priority Contacts', hintText: 'பெயர்களை comma வைத்து எழுதவும்')),
         const SizedBox(height: 8),
