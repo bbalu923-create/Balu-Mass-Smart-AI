@@ -30,7 +30,7 @@ jobs:
         shell: bash
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
-          sed -i 's#<application#<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.READ_CALL_LOG" />\n    <uses-permission android:name="android.permission.READ_PHONE_STATE" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <application#' "$MANIFEST"
+          sed -i 's#<application#<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.READ_CALL_LOG" />\n    <uses-permission android:name="android.permission.READ_CONTACTS" />\n    <uses-permission android:name="android.permission.READ_PHONE_STATE" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <application#' "$MANIFEST"
           sed -i 's#</application>#<service android:name=".BaluNotificationListener" android:label="Balu Mass Smart AI Alerts" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" android:exported="true"><intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter></service></application>#' "$MANIFEST"
           mkdir -p android/app/src/main/kotlin/com/balumass/balu_mass_smart_ai
           cat > android/app/src/main/kotlin/com/balumass/balu_mass_smart_ai/MainActivity.kt <<'EOF'
@@ -59,6 +59,7 @@ jobs:
                   val needed = mutableListOf<String>()
                   if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) needed.add(Manifest.permission.POST_NOTIFICATIONS)
                   if (checkSelfPermission(Manifest.permission.READ_CALL_LOG) != PackageManager.PERMISSION_GRANTED) needed.add(Manifest.permission.READ_CALL_LOG)
+                  if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) needed.add(Manifest.permission.READ_CONTACTS)
                   if (needed.isNotEmpty()) requestPermissions(needed.toTypedArray(), 7001)
                   MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channel).setMethodCallHandler { call, result ->
                       when (call.method) {
@@ -143,6 +144,7 @@ jobs:
           import android.app.Notification
           import android.app.NotificationChannel
           import android.provider.CallLog
+          import android.provider.ContactsContract
           import android.database.ContentObserver
           import android.net.Uri
           import android.os.Handler
@@ -283,10 +285,21 @@ jobs:
                           // Incoming answered, missed and rejected calls are all tracked after the call-log entry is written.
                           val eligible = type == CallLog.Calls.INCOMING_TYPE || type == CallLog.Calls.MISSED_TYPE || type == 5
                           if (eligible && number.isNotBlank() && callDate > 0L) {
-                              scheduleMissedCallReminder(number, number, "Call ended. Callback check in 5 minutes.", callDate)
+                              val callerName = lookupContactName(number) ?: number
+                              scheduleMissedCallReminder(number, callerName, "Call ended. Callback check in 5 minutes.", callDate)
                           }
                       }
                   } catch (_: SecurityException) { }
+              }
+
+              private fun lookupContactName(number: String): String? {
+                  if (checkSelfPermission(android.Manifest.permission.READ_CONTACTS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return null
+                  return try {
+                      val uri = android.net.Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, android.net.Uri.encode(number))
+                      contentResolver.query(uri, arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                          if (cursor.moveToFirst()) cursor.getString(cursor.getColumnIndexOrThrow(ContactsContract.PhoneLookup.DISPLAY_NAME))?.trim()?.takeIf { it.isNotEmpty() } else null
+                      }
+                  } catch (_: Exception) { null }
               }
 
               private fun scheduleMissedCallReminder(number: String, title: String, body: String, callDate: Long) {
