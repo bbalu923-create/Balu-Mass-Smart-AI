@@ -329,9 +329,22 @@ jobs:
                           .split(",").map { it.trim().lowercase() }.filter { it.isNotBlank() }
                       val urgentWords = (settings.getString("flutter.balu_urgent_words", "urgent, emergency, immediate, call me, அவசரம், உடனே, முக்கியம்") ?: "")
                           .split(",").map { it.trim().lowercase() }.filter { it.isNotBlank() }
-                      val combined = (title + " " + body).lowercase()
-                      val isPriority = priorities.any { combined.contains(it) }
-                      val isUrgent = urgentWords.any { combined.contains(it) }
+                      // Normalize spaces and punctuation so "Call me", "call-me",
+                      // and "CALL   ME!" all match the saved urgent keyword.
+                      fun normalizeForMatch(value: String): String =
+                          value.lowercase(Locale.ROOT)
+                              .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+                              .trim()
+                              .replace(Regex("\\s+"), " ")
+                      val combined = normalizeForMatch(title + " " + body)
+                      val isPriority = priorities.any { keyword ->
+                          val normalized = normalizeForMatch(keyword)
+                          normalized.isNotBlank() && combined.contains(normalized)
+                      }
+                      val isUrgent = urgentWords.any { keyword ->
+                          val normalized = normalizeForMatch(keyword)
+                          normalized.isNotBlank() && combined.contains(normalized)
+                      }
                       val isGroupLike = body.contains(":") || title.contains(" (")
                       val audio = getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
                       val hasEarphone = audio.isWiredHeadsetOn || audio.isBluetoothA2dpOn || audio.isBluetoothScoOn
