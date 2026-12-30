@@ -56,9 +56,10 @@ jobs:
               private var reader: TextToSpeech? = null
               override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
                   super.configureFlutterEngine(flutterEngine)
-                  if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                      requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7001)
-                  }
+                  val needed = mutableListOf<String>()
+                  if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) needed.add(Manifest.permission.POST_NOTIFICATIONS)
+                  if (checkSelfPermission(Manifest.permission.READ_CALL_LOG) != PackageManager.PERMISSION_GRANTED) needed.add(Manifest.permission.READ_CALL_LOG)
+                  if (needed.isNotEmpty()) requestPermissions(needed.toTypedArray(), 7001)
                   MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channel).setMethodCallHandler { call, result ->
                       when (call.method) {
                           "openAccess" -> { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); result.success(true) }
@@ -142,6 +143,8 @@ jobs:
           import android.app.Notification
           import android.app.NotificationChannel
           import android.provider.CallLog
+          import android.database.ContentObserver
+          import android.net.Uri
           import android.os.Handler
           import android.os.Looper
           import android.app.NotificationManager
@@ -161,10 +164,12 @@ jobs:
               private val channelId = "balu_instant_alerts"
               private val handler = Handler(Looper.getMainLooper())
               private val pendingMissed = mutableMapOf<String, Runnable>()
+              private var callLogObserver: ContentObserver? = null
 
               override fun onCreate() {
                   super.onCreate()
                   createAlertChannel()
+                  registerCallLogObserver()
                   speaker = TextToSpeech(applicationContext) { status ->
                       if (status == TextToSpeech.SUCCESS) {
                           val engine = speaker
@@ -247,41 +252,77 @@ jobs:
                   if (speak) speakNow(spoken)
               }
 
-              private fun scheduleMissedCallReminder(number: String, title: String, body: String) {
-                  if (number.isBlank()) return
-                  pendingMissed[number]?.let { handler.removeCallbacks(it) }
-                  val missedAt = System.currentTimeMillis()
+              private fun normalizeNumber(value: String): String = value.filter { it.isDigit() }.takeLast(10)
+
+              private fun registerCallLogObserver() {
+                  if (checkSelfPermission(android.Manifest.permission.READ_CALL_LOG) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
+                  callLogObserver = object : ContentObserver(handler) {
+                      override fun onChange(selfChange: Boolean, uri: Uri?) {
+                          super.onChange(selfChange, uri)
+                          scanLatestCallLog()
+                      }
+                  }
+                  contentResolver.registerContentObserver(CallLog.Calls.CONTENT_URI, true, callLogObserver!!)
+                  scanLatestCallLog()
+              }
+
+              private fun scanLatestCallLog() {
+                  if (checkSelfPermission(android.Manifest.permission.READ_CALL_LOG) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
+                  try {
+                      val projection = arrayOf(CallLog.Calls._ID, CallLog.Calls.NUMBER, CallLog.Calls.TYPE, CallLog.Calls.DATE, CallLog.Calls.DURATION)
+                      contentResolver.query(CallLog.Calls.CONTENT_URI, projection, null, null, "${CallLog.Calls.DATE} DESC")?.use { cursor ->
+                          if (!cursor.moveToFirst()) return
+                          val id = cursor.getLong(cursor.getColumnIndexOrThrow(CallLog.Calls._ID))
+                          val prefs = getSharedPreferences("balu_call_tracking", MODE_PRIVATE)
+                          if (id <= prefs.getLong("last_seen_id", 0L)) return
+                          val number = cursor.getString(cursor.getColumnIndexOrThrow(CallLog.Calls.NUMBER)) ?: ""
+                          val type = cursor.getInt(cursor.getColumnIndexOrThrow(CallLog.Calls.TYPE))
+                          val callDate = cursor.getLong(cursor.getColumnIndexOrThrow(CallLog.Calls.DATE))
+                          val duration = cursor.getLong(cursor.getColumnIndexOrThrow(CallLog.Calls.DURATION))
+                          prefs.edit().putLong("last_seen_id", id).apply()
+                          // Incoming answered, missed and rejected calls are all tracked after the call-log entry is written.
+                          val eligible = type == CallLog.Calls.INCOMING_TYPE || type == CallLog.Calls.MISSED_TYPE || type == 5
+                          if (eligible && number.isNotBlank() && callDate > 0L) {
+                              scheduleMissedCallReminder(number, number, "Call ended. Callback check in 5 minutes.", callDate)
+                          }
+                      }
+                  } catch (_: SecurityException) { }
+              }
+
+              private fun scheduleMissedCallReminder(number: String, title: String, body: String, callDate: Long) {
+                  val normalized = normalizeNumber(number)
+                  if (normalized.isBlank()) return
+                  val key = normalized + "_" + callDate.toString()
+                  pendingMissed[key]?.let { handler.removeCallbacks(it) }
                   val task = Runnable {
                       try {
                           val projection = arrayOf(CallLog.Calls.NUMBER, CallLog.Calls.TYPE, CallLog.Calls.DATE)
-                          val cursor = contentResolver.query(
-                              CallLog.Calls.CONTENT_URI, projection,
-                              "${CallLog.Calls.DATE} > ?", arrayOf(missedAt.toString()),
-                              "${CallLog.Calls.DATE} DESC"
-                          )
                           var calledBack = false
-                          cursor?.use {
-                              val n = it.getColumnIndex(CallLog.Calls.NUMBER)
-                              val t = it.getColumnIndex(CallLog.Calls.TYPE)
-                              while (it.moveToNext()) {
-                                  val loggedNumber = it.getString(n) ?: ""
-                                  if (it.getInt(t) == CallLog.Calls.OUTGOING_TYPE && loggedNumber == number) {
-                                      calledBack = true
-                                      break
-                                  }
+                          contentResolver.query(CallLog.Calls.CONTENT_URI, projection,
+                              "${CallLog.Calls.DATE} > ? AND ${CallLog.Calls.TYPE} = ?", arrayOf(callDate.toString(), CallLog.Calls.OUTGOING_TYPE.toString()),
+                              "${CallLog.Calls.DATE} DESC")?.use { cursor ->
+                              while (cursor.moveToNext()) {
+                                  val logged = normalizeNumber(cursor.getString(cursor.getColumnIndexOrThrow(CallLog.Calls.NUMBER)) ?: "")
+                                  if (logged == normalized) { calledBack = true; break }
                               }
                           }
                           if (!calledBack) {
-                              val spoken = "Boss, $title அவர்களிடமிருந்து மிஸ்டு கால் வந்தது. இன்னும் நீங்கள் திரும்ப கால் செய்யவில்லை. இப்போது கால் செய்ய வேண்டுமா?"
-                              alertImmediately("Missed Call Reminder", title, body, spoken)
+                              val spoken = "Boss, $title அவர்களுடன் நடந்த அழைப்புக்குப் பிறகும் நீங்கள் திரும்ப கால் செய்யவில்லை. இப்போது கால் செய்ய வேண்டுமா?"
+                              alertImmediately("Call Back Reminder", title, body, spoken)
                           }
-                      } catch (_: SecurityException) {
-                          // Call-log permission was not granted; do not make an unreliable reminder.
-                      }
-                      pendingMissed.remove(number)
+                      } catch (_: SecurityException) { }
+                      pendingMissed.remove(key)
                   }
-                  pendingMissed[number] = task
-                  handler.postDelayed(task, 5 * 60 * 1000L)
+                  pendingMissed[key] = task
+                  val delay = (callDate + 5 * 60 * 1000L - System.currentTimeMillis()).coerceAtLeast(0L)
+                  handler.postDelayed(task, delay)
+              }
+
+              override fun onDestroy() {
+                  callLogObserver?.let { contentResolver.unregisterContentObserver(it) }
+                  pendingMissed.values.forEach { handler.removeCallbacks(it) }
+                  speaker?.shutdown()
+                  super.onDestroy()
               }
 
               override fun onNotificationPosted(sbn: StatusBarNotification) {
@@ -320,22 +361,7 @@ jobs:
                       editor.putLong("last_cleanup_run", now).apply()
                   }
                   val isWhatsApp = pkg == "com.whatsapp" || pkg == "com.whatsapp.w4b"
-                  val callText = (title + " " + body).lowercase()
-                  val phonePackage = pkg.contains("dialer") || pkg.contains("phone") || pkg.contains("incall")
-                  // Only accept explicit missed-call wording. Ignore ongoing-call and call-ended
-                  // notifications so a normal answered call does not trigger a missed-call alert.
-                  val explicitMissedCall = callText.contains("missed call") ||
-                      callText.contains("missed calls") ||
-                      callText.contains("தவறிய அழைப்பு") ||
-                      callText.contains("மிஸ்டு கால்") ||
-                      callText.contains("தவறவிட்ட அழைப்பு")
-                  val isCall = phonePackage && explicitMissedCall
-                  if (!isWhatsApp && !isCall) return
-                  if (isCall) {
-                      val number = Regex("[+]?[0-9][0-9 ()-]{7,}[0-9]").find(title + " " + body)?.value?.replace(Regex("[^+0-9]"), "").orEmpty()
-                      if (number.isNotBlank()) scheduleMissedCallReminder(number, title, body)
-                      return
-                  }
+                  if (!isWhatsApp) return
                   val kind = "WhatsApp"
                   val speechTitle = cleanForSpeech(title)
                   val speechBody = cleanForSpeech(body)
