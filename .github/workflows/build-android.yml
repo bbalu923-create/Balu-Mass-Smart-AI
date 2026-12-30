@@ -272,7 +272,7 @@ jobs:
                               }
                           }
                           if (!calledBack) {
-                              val spoken = "பாலு, $title அவர்களிடமிருந்து மிஸ்டு கால் வந்தது. இன்னும் நீங்கள் திரும்ப கால் செய்யவில்லை. இப்போது கால் செய்ய வேண்டுமா?"
+                              val spoken = "Boss, $title அவர்களிடமிருந்து மிஸ்டு கால் வந்தது. இன்னும் நீங்கள் திரும்ப கால் செய்யவில்லை. இப்போது கால் செய்ய வேண்டுமா?"
                               alertImmediately("Missed Call Reminder", title, body, spoken)
                           }
                       } catch (_: SecurityException) {
@@ -342,7 +342,7 @@ jobs:
                       pendingText
                   } else {
                       val caller = if (speechBody.isNotBlank()) speechBody else speechTitle
-                      "பாலு, உங்களுக்கு $caller அவர்களிடமிருந்து மிஸ்டு கால் வந்திருக்கிறது. அவருக்கு நீங்கள் திரும்ப கால் செய்ய வேண்டுமா?"
+                      "Boss, உங்களுக்கு $caller அவர்களிடமிருந்து மிஸ்டு கால் வந்திருக்கிறது. அவருக்கு நீங்கள் திரும்ப கால் செய்ய வேண்டுமா?"
                   }
                   val prefs = getSharedPreferences("balu_alerts", MODE_PRIVATE)
                   val old = try { JSONArray(prefs.getString("events", "[]")) } catch (_: Exception) { JSONArray() }
@@ -399,9 +399,9 @@ jobs:
                       } else if (shouldSpeak) {
                           val sender = speechTitle.ifBlank { "ஒருவர்" }
                           val speech = if (hasUrgentPhrase) {
-                              "பாலு, $sender உங்களுக்கு WhatsApp-ல் முக்கியமான மெசேஜ் அனுப்பியிருக்காங்க. மெசேஜ்: $speechBody"
+                              "Boss, உங்களுக்கு $sender-இடமிருந்து முக்கியமான WhatsApp மெசேஜ் வந்திருக்கிறது. மெசேஜ்: $speechBody"
                           } else {
-                              "பாலு, உங்களுக்கு $sender-இடமிருந்து ஒரு மெசேஜ் வந்திருக்கிறது."
+                              "Boss, உங்களுக்கு $sender-இடமிருந்து ஒரு மெசேஜ் வந்திருக்கிறது."
                           }
                           alertImmediately(kind, title, body, speech, true)
                       }
