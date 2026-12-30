@@ -318,13 +318,6 @@ jobs:
                   handler.postDelayed(task, delay)
               }
 
-              override fun onDestroy() {
-                  callLogObserver?.let { contentResolver.unregisterContentObserver(it) }
-                  pendingMissed.values.forEach { handler.removeCallbacks(it) }
-                  speaker?.shutdown()
-                  super.onDestroy()
-              }
-
               override fun onNotificationPosted(sbn: StatusBarNotification) {
                   val pkg = sbn.packageName ?: return
                   val extras = sbn.notification.extras ?: return
@@ -461,6 +454,7 @@ jobs:
               }
 
               override fun onDestroy() {
+                  callLogObserver?.let { contentResolver.unregisterContentObserver(it) }
                   pendingMissed.values.forEach { handler.removeCallbacks(it) }
                   pendingMissed.clear()
                   speaker?.stop()
