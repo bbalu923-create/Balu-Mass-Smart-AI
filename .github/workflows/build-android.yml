@@ -276,6 +276,10 @@ jobs:
                   val pkg = sbn.packageName ?: return
                   val extras = sbn.notification.extras ?: return
                   val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
+                  // WhatsApp group notifications can expose the group name separately from the sender.
+                  val conversationTitle = extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString()?.trim().orEmpty()
+                  val subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()?.trim().orEmpty()
+                  val isGroupConversation = extras.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION, false)
                   // Read only the newest preview; BIG_TEXT/TEXT_LINES may contain older messages too.
                   val body = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
                   if (title.isBlank() && body.isBlank()) return
@@ -339,7 +343,11 @@ jobs:
                       // Group notifications and WhatsApp multi-chat summaries are notification-only.
                       // For private chats, announce the sender every time; read the message text
                       // only when it contains an urgent/call-me/leave-request keyword.
-                      val isGroupLike = body.contains(":") || title.contains(" (") ||
+                      val isGroupLike = isGroupConversation ||
+                          conversationTitle.isNotBlank() ||
+                          (subText.isNotBlank() && !subText.equals("WhatsApp", ignoreCase = true) &&
+                              !subText.equals("WhatsApp Business", ignoreCase = true)) ||
+                          body.contains(":") || title.contains(" (") ||
                           title.equals("WhatsApp Group", ignoreCase = true)
                       val isMultiChatSummary = Regex(
                           "(?i).*\\b(messages? from \\d+ chats?|\\d+ messages? from \\d+ chats?|new messages? from \\d+ chats?).*"
