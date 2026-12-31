@@ -563,20 +563,18 @@ jobs:
               override fun onNotificationPosted(sbn: StatusBarNotification) {
                   val pkg = sbn.packageName ?: return
                   val extras = sbn.notification.extras ?: return
-                  val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
-                  // WhatsApp group notifications can expose the group name separately from the sender.
-                  val conversationTitle = extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString()?.trim().orEmpty()
-                  val subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()?.trim().orEmpty()
+                  val notificationTitle = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
                   val isGroupConversation = extras.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION, false)
-                  // Prefer the newest individual WhatsApp message from MessagingStyle.
-                  // Notification.EXTRA_TEXT / BIG_TEXT may contain a bundled preview of older messages.
-                  // Read the newest individual message bundle when WhatsApp provides it.
-                  // Fall back to the normal notification text on older/other notification formats.
+                  // Use newest MessagingStyle item and sender, not a bundled old preview.
                   val messageBundles = extras.getParcelableArray("android.messages")
                   val newestBundle = messageBundles?.lastOrNull() as? android.os.Bundle
                   val newestMessage = newestBundle?.getCharSequence("text")?.toString()?.trim().orEmpty()
+                  val senderText = newestBundle?.getCharSequence("sender")?.toString()?.trim().orEmpty()
+                  val senderPerson = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) newestBundle?.getParcelable("sender_person") as? android.app.Person else null
+                  val senderName = senderText.ifBlank { senderPerson?.name?.toString()?.trim().orEmpty() }
+                  val title = if (notificationTitle.isBlank() || notificationTitle.equals("WhatsApp", true) || notificationTitle.equals("WhatsApp Business", true)) senderName.ifBlank { notificationTitle } else notificationTitle
                   val rawBody = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
-                  val body = newestMessage.ifBlank { rawBody }
+                  val body = newestMessage.ifBlank { rawBody }newestMessage.ifBlank { rawBody }
                   if (title.isBlank() && body.isBlank()) return
                   // Suppress repeated WhatsApp notification callbacks for the same message,
                   // even when another chat notification arrived between the duplicate callbacks.
@@ -642,11 +640,9 @@ jobs:
                       // Keep group and multi-chat summaries notification-only for now.
                       // Do not classify a private message as a group merely because its text contains a colon.
                       val isBundledPreview = Regex("(?i)\\b\\d+\\s+(new\\s+)?messages?\\b").containsMatchIn(title + " " + body)
-                      val isGroupLike = isGroupConversation ||
-                          conversationTitle.isNotBlank() ||
-                          (subText.isNotBlank() && !subText.equals("WhatsApp", ignoreCase = true) &&
-                              !subText.equals("WhatsApp Business", ignoreCase = true)) ||
-                          title.equals("WhatsApp Group", ignoreCase = true) || isBundledPreview
+                      // Only explicit group metadata or bundled multi-message summaries suppress voice.
+                      // conversationTitle/subText may also be present for private chats.
+                      val isGroupLike = isGroupConversation || title.equals("WhatsApp Group", ignoreCase = true) || isBundledPreview
                       val isMultiChatSummary = Regex(
                           "(?i).*\\b(messages? from \\d+ chats?|\\d+ messages? from \\d+ chats?|new messages? from \\d+ chats?).*"
                       ).matches(title + " " + body)
