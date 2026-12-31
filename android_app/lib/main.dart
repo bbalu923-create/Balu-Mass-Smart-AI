@@ -121,12 +121,23 @@ class _MainPageState extends State<MainPage> {
     priorityContacts.text = p.getString('balu_priority_contacts') ?? '';
     urgentWords.text = p.getString('balu_urgent_words') ?? urgentWords.text;
     await _loadNativeAlerts();
+    await _syncEmiAlerts();
     if (mounted) setState(() => loading = false);
+  }
+
+  Future<void> _syncEmiAlerts() async {
+    final items = data['emi']!.map((e) => <String, dynamic>{
+      'name': e['name'] ?? 'EMI',
+      'due': (DateTime.tryParse(e['due'] ?? '') ?? DateTime(1970)).millisecondsSinceEpoch,
+      'paid': e['paid'] == true,
+    }).toList();
+    try { await _alertChannel.invokeMethod('scheduleEmiAlerts', {'items': items}); } catch (_) {}
   }
 
   Future<void> _save() async {
     final p = await SharedPreferences.getInstance();
     await p.setString('balu_smart_data_v2', jsonEncode(data));
+    await _syncEmiAlerts();
     if (mounted) setState(() {});
   }
 
