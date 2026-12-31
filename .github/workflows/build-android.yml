@@ -26,6 +26,14 @@ jobs:
       - name: Generate Android files
         working-directory: android_app
         run: flutter create --platforms=android --org com.balumass --project-name balu_mass_smart_ai .
+      - name: Set Android app display name
+        working-directory: android_app
+        shell: bash
+        run: |
+          STRINGS="android/app/src/main/res/values/strings.xml"
+          if [ -f "$STRINGS" ]; then
+            sed -i 's#<string name="app_name">[^<]*</string>#<string name="app_name">Balu Smart AI</string>#' "$STRINGS"
+          fi
       - name: Add call and WhatsApp notification listener
         working-directory: android_app
         shell: bash
