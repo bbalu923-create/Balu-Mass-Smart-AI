@@ -816,10 +816,11 @@ jobs:
           for f in list(main.findall("intent-filter")):
               if any(x.get(ns+"name") == "android.intent.action.MAIN" for x in f.findall("action")):
                   main.remove(f)
-          for alias, icon, label in [(".BaluFuturisticLauncher","balu_futuristic","Balu Smart AI"),
-                                     (".BaluMetroLauncher","balu_metro","Balu Metro AI")]:
+          for alias, icon, label, initially_enabled in [
+              (".BaluFuturisticLauncher","balu_futuristic","Balu Smart AI","false"),
+              (".BaluMetroLauncher","balu_metro","Balu Metro AI","true")]:
               a = ET.SubElement(app,"activity-alias",{ns+"name":alias,ns+"targetActivity":".MainActivity",
-                  ns+"enabled":"false",ns+"exported":"true",ns+"icon":"@mipmap/"+icon,
+                  ns+"enabled":initially_enabled,ns+"exported":"true",ns+"icon":"@mipmap/"+icon,
                   ns+"label":label})
               f=ET.SubElement(a,"intent-filter")
               ET.SubElement(f,"action",{ns+"name":"android.intent.action.MAIN"})
