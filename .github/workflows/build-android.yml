@@ -568,8 +568,13 @@ jobs:
                   val conversationTitle = extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString()?.trim().orEmpty()
                   val subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()?.trim().orEmpty()
                   val isGroupConversation = extras.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION, false)
-                  // Read only the newest preview; BIG_TEXT/TEXT_LINES may contain older messages too.
-                  val body = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
+                  // Prefer the newest individual WhatsApp message from MessagingStyle.
+                  // Notification.EXTRA_TEXT / BIG_TEXT may contain a bundled preview of older messages.
+                  val messagingStyle = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N)
+                      Notification.MessagingStyle.extractMessagingStyleFromNotification(sbn.notification) else null
+                  val newestMessage = messagingStyle?.messages?.lastOrNull()?.text?.toString()?.trim().orEmpty()
+                  val rawBody = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
+                  val body = newestMessage.ifBlank { rawBody }
                   if (title.isBlank() && body.isBlank()) return
                   // Suppress repeated WhatsApp notification callbacks for the same message,
                   // even when another chat notification arrived between the duplicate callbacks.
