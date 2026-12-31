@@ -911,8 +911,9 @@ jobs:
                   val prefs = getSharedPreferences("balu_launcher", MODE_PRIVATE)
                   val useMetro = !prefs.getBoolean("last_was_metro", false)
                   val pm = packageManager
-                  val futuristic = android.content.ComponentName(this, "$packageName.BaluFuturisticLauncher")
-                  val metro = android.content.ComponentName(this, "$packageName.BaluMetroLauncher")
+                  val activityPackage = MainActivity::class.java.packageName
+                  val futuristic = android.content.ComponentName(this, "$activityPackage.BaluFuturisticLauncher")
+                  val metro = android.content.ComponentName(this, "$activityPackage.BaluMetroLauncher")
                   pm.setComponentEnabledSetting(futuristic, if (useMetro) android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED else android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED, android.content.pm.PackageManager.DONT_KILL_APP)
                   pm.setComponentEnabledSetting(metro, if (useMetro) android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED else android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED, android.content.pm.PackageManager.DONT_KILL_APP)
                   prefs.edit().putBoolean("last_was_metro", useMetro).apply()
