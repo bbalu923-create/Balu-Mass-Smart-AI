@@ -58,6 +58,7 @@ class _MainPageState extends State<MainPage> {
   };
   final roster = TextEditingController();
   List<Map<String, dynamic>> nativeAlerts = [];
+  // Default is sender-only; urgent/full reading is user-selectable.
   String whatsappMode = 'sender';
   bool urgentVoice = true;
   bool groupSummary = true;
