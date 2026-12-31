@@ -31,7 +31,7 @@ jobs:
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           sed -i 's#<application#<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.WAKE_LOCK" />\n    <uses-permission android:name="android.permission.READ_CALL_LOG" />\n    <uses-permission android:name="android.permission.READ_CONTACTS" />\n    <uses-permission android:name="android.permission.READ_PHONE_STATE" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <application#' "$MANIFEST"
-          sed -i 's#</application>#<service android:name=".BaluNotificationListener" android:label="Balu Mass Smart AI Alerts" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" android:exported="true"><intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter></service></application>#' "$MANIFEST"
+          sed -i 's#</application>#<service android:name=".BaluNotificationListener" android:label="Balu Mass Smart AI Alerts" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" android:exported="true"><intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter></service><receiver android:name=".MissedCallReminderReceiver" android:enabled="true" android:exported="false" /></application>#' "$MANIFEST"
           mkdir -p android/app/src/main/kotlin/com/balumass/balu_mass_smart_ai
           cat > android/app/src/main/kotlin/com/balumass/balu_mass_smart_ai/MainActivity.kt <<'EOF'
           package com.balumass.balu_mass_smart_ai
@@ -135,6 +135,90 @@ jobs:
                   recognizer?.destroy()
                   reader?.shutdown()
                   super.onDestroy()
+              }
+          }
+          EOF
+          cat > android/app/src/main/kotlin/com/balumass/balu_mass_smart_ai/MissedCallReminderReceiver.kt <<'EOF'
+          package com.balumass.balu_mass_smart_ai
+
+          import android.content.BroadcastReceiver
+          import android.content.Context
+          import android.content.Intent
+          import android.app.Notification
+          import android.app.NotificationChannel
+          import android.app.NotificationManager
+          import android.os.Build
+          import android.os.PowerManager
+          import android.provider.CallLog
+          import android.speech.tts.TextToSpeech
+          import android.speech.tts.UtteranceProgressListener
+          import java.util.Locale
+
+          class MissedCallReminderReceiver : BroadcastReceiver() {
+              override fun onReceive(context: Context, intent: Intent) {
+                  val number = intent.getStringExtra("number").orEmpty()
+                  val title = intent.getStringExtra("title").orEmpty()
+                  val body = intent.getStringExtra("body").orEmpty()
+                  val callDate = intent.getLongExtra("callDate", 0L)
+                  val normalized = number.filter { it.isDigit() }.takeLast(10)
+                  if (normalized.isBlank()) return
+                  val pendingResult = goAsync()
+                  Thread {
+                      var calledBack = false
+                      try {
+                          val projection = arrayOf(CallLog.Calls.NUMBER, CallLog.Calls.TYPE, CallLog.Calls.DATE)
+                          context.contentResolver.query(
+                              CallLog.Calls.CONTENT_URI, projection,
+                              "${CallLog.Calls.DATE} > ? AND ${CallLog.Calls.TYPE} = ?",
+                              arrayOf(callDate.toString(), CallLog.Calls.OUTGOING_TYPE.toString()),
+                              "${CallLog.Calls.DATE} DESC"
+                          )?.use { cursor ->
+                              while (cursor.moveToNext()) {
+                                  val logged = (cursor.getString(cursor.getColumnIndexOrThrow(CallLog.Calls.NUMBER)) ?: "").filter { it.isDigit() }.takeLast(10)
+                                  if (logged == normalized) { calledBack = true; break }
+                              }
+                          }
+                      } catch (_: Exception) { }
+                      if (!calledBack) {
+                          val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                          val channelId = "balu_instant_alerts"
+                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                              manager.createNotificationChannel(NotificationChannel(channelId, "Balu instant WhatsApp and call alerts", NotificationManager.IMPORTANCE_HIGH))
+                          }
+                          val notification = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(context, channelId) else Notification.Builder(context)
+                          notification.setSmallIcon(android.R.drawable.ic_dialog_info)
+                              .setContentTitle("Call Back Reminder • $title")
+                              .setContentText(body)
+                              .setAutoCancel(true)
+                          manager.notify((System.currentTimeMillis() % Int.MAX_VALUE).toInt(), notification.build())
+                          val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+                          val lock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "BaluMassSmartAI:MissedCallVoice")
+                          try { lock.acquire(45_000L) } catch (_: Exception) { }
+                          var tts: TextToSpeech? = null
+                          tts = TextToSpeech(context.applicationContext) { status ->
+                              if (status == TextToSpeech.SUCCESS) {
+                                  val engine = tts
+                                  engine?.setLanguage(Locale("ta", "IN"))
+                                  val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+                                  when (prefs.getString("flutter.balu_voice_style", "friendly_male")) {
+                                      "deep_male" -> { engine?.setPitch(0.82f); engine?.setSpeechRate(0.92f) }
+                                      "soft_female" -> { engine?.setPitch(1.18f); engine?.setSpeechRate(0.92f) }
+                                      else -> { engine?.setPitch(1.0f); engine?.setSpeechRate(1.0f) }
+                                  }
+                                  engine?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                                      override fun onStart(utteranceId: String?) {}
+                                      override fun onDone(utteranceId: String?) { try { if (lock.isHeld) lock.release() } catch (_: Exception) {}; engine?.shutdown() }
+                                      override fun onError(utteranceId: String?) { try { if (lock.isHeld) lock.release() } catch (_: Exception) {}; engine?.shutdown() }
+                                  })
+                                  val cleanName = title.replace(Regex("[\\p{So}\\p{Sk}•·|]+"), " ").replace(Regex("\\s+"), " ").trim().ifBlank { "ஒருவர்" }
+                                  engine?.speak("Boss, $cleanName அவர்களிடமிருந்து மிஸ்டு கால் வந்துள்ளது. திரும்ப கால் செய்ய வேண்டுமா?", TextToSpeech.QUEUE_FLUSH, null, "balu_missed_call_alarm")
+                              } else {
+                                  try { if (lock.isHeld) lock.release() } catch (_: Exception) { }
+                              }
+                          }
+                      }
+                      pendingResult.finish()
+                  }.start()
               }
           }
           EOF
@@ -337,31 +421,24 @@ jobs:
               private fun scheduleMissedCallReminder(number: String, title: String, body: String, callDate: Long) {
                   val normalized = normalizeNumber(number)
                   if (normalized.isBlank()) return
-                  val key = normalized + "_" + callDate.toString()
-                  pendingMissed[key]?.let { handler.removeCallbacks(it) }
-                  val task = Runnable {
-                      try {
-                          val projection = arrayOf(CallLog.Calls.NUMBER, CallLog.Calls.TYPE, CallLog.Calls.DATE)
-                          var calledBack = false
-                          contentResolver.query(CallLog.Calls.CONTENT_URI, projection,
-                              "${CallLog.Calls.DATE} > ? AND ${CallLog.Calls.TYPE} = ?", arrayOf(callDate.toString(), CallLog.Calls.OUTGOING_TYPE.toString()),
-                              "${CallLog.Calls.DATE} DESC")?.use { cursor ->
-                              while (cursor.moveToNext()) {
-                                  val logged = normalizeNumber(cursor.getString(cursor.getColumnIndexOrThrow(CallLog.Calls.NUMBER)) ?: "")
-                                  if (logged == normalized) { calledBack = true; break }
-                              }
-                          }
-                          if (!calledBack) {
-                              val spokenName = cleanForSpeech(title).ifBlank { "ஒருவர்" }
-                              val spoken = "Boss, $spokenName அவர்களிடமிருந்து மிஸ்டு கால் வந்துள்ளது. திரும்ப கால் செய்ய வேண்டுமா?"
-                              alertImmediately("Call Back Reminder", title, body, spoken)
-                          }
-                      } catch (_: SecurityException) { }
-                      pendingMissed.remove(key)
+                  val intent = android.content.Intent(this, MissedCallReminderReceiver::class.java).apply {
+                      putExtra("number", number)
+                      putExtra("title", title)
+                      putExtra("body", body)
+                      putExtra("callDate", callDate)
                   }
-                  pendingMissed[key] = task
-                  val delay = (callDate + 5 * 60 * 1000L - System.currentTimeMillis()).coerceAtLeast(0L)
-                  handler.postDelayed(task, delay)
+                  val requestCode = (normalized + callDate.toString()).hashCode()
+                  val pending = android.app.PendingIntent.getBroadcast(
+                      this, requestCode, intent,
+                      android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+                  )
+                  val alarm = getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+                  val triggerAt = callDate + 5 * 60 * 1000L
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                      alarm.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, triggerAt.coerceAtLeast(System.currentTimeMillis()), pending)
+                  } else {
+                      alarm.set(android.app.AlarmManager.RTC_WAKEUP, triggerAt.coerceAtLeast(System.currentTimeMillis()), pending)
+                  }
               }
 
               override fun onListenerDisconnected() {
@@ -441,17 +518,13 @@ jobs:
                               .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
                               .trim()
                               .replace(Regex("\\s+"), " ")
-                      // Group notifications and WhatsApp multi-chat summaries are notification-only.
-                      // For private chats, announce the sender every time; read the message text
-                      // only when it contains an urgent/call-me/leave-request keyword.
-                      val isBundledPreview = body.contains("\\n") ||
-                          body.lines().count { it.contains(":") } > 1 ||
-                          Regex("(?i)\\b\\d+\\s+(new\\s+)?messages?\\b").containsMatchIn(title + " " + body)
+                      // Keep group and multi-chat summaries notification-only for now.
+                      // Do not classify a private message as a group merely because its text contains a colon.
+                      val isBundledPreview = Regex("(?i)\\b\\d+\\s+(new\\s+)?messages?\\b").containsMatchIn(title + " " + body)
                       val isGroupLike = isGroupConversation ||
                           conversationTitle.isNotBlank() ||
                           (subText.isNotBlank() && !subText.equals("WhatsApp", ignoreCase = true) &&
                               !subText.equals("WhatsApp Business", ignoreCase = true)) ||
-                          body.contains(":") || title.contains(" (") ||
                           title.equals("WhatsApp Group", ignoreCase = true) || isBundledPreview
                       val isMultiChatSummary = Regex(
                           "(?i).*\\b(messages? from \\d+ chats?|\\d+ messages? from \\d+ chats?|new messages? from \\d+ chats?).*"
@@ -492,10 +565,10 @@ jobs:
                           alertImmediately(kind, title, body, spoken, false)
                       } else if (shouldSpeak) {
                           val sender = speechTitle.ifBlank { "ஒருவர்" }
-                          val speech = if (hasUrgentPhrase) {
-                              "Boss, உங்களுக்கு $sender-இடமிருந்து முக்கியமான WhatsApp மெசேஜ் வந்திருக்கிறது. மெசேஜ்: $speechBody"
+                          val speech = if (speechBody.isNotBlank()) {
+                              "Boss, $sender அனுப்பிய WhatsApp மெசேஜ்: $speechBody"
                           } else {
-                              "Boss, $sender உங்களுக்கு ஒரு மெசேஜ் அனுப்பியிருக்காங்க."
+                              "Boss, $sender உங்களுக்கு ஒரு WhatsApp மெசேஜ் அனுப்பியிருக்காங்க."
                           }
                           alertImmediately(kind, title, body, speech, true)
                       }
