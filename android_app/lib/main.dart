@@ -431,7 +431,7 @@ class _MainPageState extends State<MainPage> {
 
   Widget _emi()=>ListView(padding:const EdgeInsets.all(16),children:[
     const Text('EMI & Bills',style:TextStyle(fontSize:23,fontWeight:FontWeight.bold)),
-    const Text('Due date reminder indicators: 10 / 5 / 3 days. Background notifications are not enabled yet.'),
+    const Text('Unpaid EMI / Bill-க்கு due date-க்கு 10, 5, 3 நாட்களுக்கு முன் காலை 9 மணிக்கு Android reminder schedule செய்யப்படும். Exact alarm permission இல்லையெனில் Android inexact alarm பயன்படுத்தலாம்; battery settings காரணமாக நேரம் மாறலாம்.'),
     FilledButton.icon(onPressed:_addEmi,icon:const Icon(Icons.add),label:const Text('Add EMI / Bill')),
     ...data['emi']!.map((e){final days=_days(e['due']);final paid=e['paid']==true;final status=paid?'Paid':days<0?'Overdue':days==0?'Due today':(days<=10?'Due in '+days.toString()+' days':'Upcoming');return Card(child:ListTile(isThreeLine:true,title:Text(e['name']),subtitle:Text(_rs(e['amount'])+' • Due '+_date(e['due'])+'\n'+(e['note']??'')+' • '+status),leading:Icon(paid?Icons.check_circle:Icons.event,color:paid?Colors.green:(days<=5?Colors.orange:Colors.cyan)),trailing:PopupMenuButton<String>(onSelected:(v)async{if(v=='edit')await _editEmi(e);if(v=='toggle'){e['paid']=!paid;await _save();}if(v=='delete'){data['emi']!.remove(e);await _save();}},itemBuilder:(_)=>[const PopupMenuItem(value:'edit',child:Text('Edit EMI / Bill')),PopupMenuItem(value:'toggle',child:Text(paid?'Mark unpaid':'Mark paid')),const PopupMenuItem(value:'delete',child:Text('Delete'))])));}),
     if(data['emi']!.isEmpty)const Padding(padding:EdgeInsets.all(20),child:Text('EMI / Bill பதிவு இல்லை')),
