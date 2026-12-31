@@ -12,7 +12,7 @@ class BaluApp extends StatelessWidget {
   const BaluApp({super.key});
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'Balu Mass Smart AI',
+    title: 'Balu Smart AI',
     debugShowCheckedModeBanner: false,
     theme: ThemeData(
       brightness: Brightness.dark,
@@ -259,7 +259,7 @@ class _MainPageState extends State<MainPage> {
   Widget build(BuildContext context) {
     final pages=[_home(),_money(),_emi(),_office(),_alerts()];
     return Scaffold(
-      appBar:AppBar(title:const Text('✦ Balu Mass Smart AI'),actions:[PopupMenuButton<String>(onSelected:(v)=>v=='backup'?_backup():_restore(),itemBuilder:(_)=>const [PopupMenuItem(value:'backup',child:Text('Backup – Copy JSON')),PopupMenuItem(value:'restore',child:Text('Restore JSON'))])]),
+      appBar:AppBar(title:const Text('✦ Balu Smart AI'),actions:[PopupMenuButton<String>(onSelected:(v)=>v=='backup'?_backup():_restore(),itemBuilder:(_)=>const [PopupMenuItem(value:'backup',child:Text('Backup – Copy JSON')),PopupMenuItem(value:'restore',child:Text('Restore JSON'))])]),
       body:loading?const Center(child:CircularProgressIndicator()):pages[tab],
       bottomNavigationBar:NavigationBar(
         backgroundColor: const Color(0xFF1C0B35),
@@ -363,9 +363,7 @@ class _MainPageState extends State<MainPage> {
         ])),
         const SizedBox(height: 17),
         GridView.count(crossAxisCount: 3, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: .96, children: [
-          _featureTile('Shift Roster', 'C1 / C2', Icons.calendar_month_rounded, 3),
           _featureTile('Attendance', 'Roster history', Icons.groups_rounded, 3, accent: const Color(0xFF75DFFF)),
-          _featureTile('DPR / Maintenance', 'Work records', Icons.assignment_rounded, 3, accent: const Color(0xFF7CEBFF)),
           _featureTile('Money Manager', 'Loans & balance', Icons.savings_rounded, 1),
           _featureTile('EMI & Bills', pendingEmi.toString() + ' pending', Icons.event_note_rounded, 2, accent: const Color(0xFFFF80D5)),
           _featureTile('Reports', 'Monthly overview', Icons.bar_chart_rounded, 1, accent: const Color(0xFF73E5FF)),
@@ -462,11 +460,11 @@ class _MainPageState extends State<MainPage> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Row(children: [Icon(Icons.battery_charging_full, color: Colors.greenAccent), SizedBox(width: 9), Expanded(child: Text('Battery & Missed Call Settings', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)))]),
         const SizedBox(height: 8),
-        SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Low Battery Voice Alert'), subtitle: Text('Alert at $lowBatteryThreshold%'), value: lowBatteryVoice, onChanged: (v) => setState(() => lowBatteryVoice = v)),
+        SwitchListTile(dense: true, visualDensity: const VisualDensity(horizontal: -2, vertical: -2), contentPadding: EdgeInsets.zero, title: const Text('Low Battery Voice Alert'), subtitle: Text('Alert at $lowBatteryThreshold%'), value: lowBatteryVoice, onChanged: (v) => setState(() => lowBatteryVoice = v)),
         Text('Low battery threshold: $lowBatteryThreshold%', style: const TextStyle(color: Colors.white70)),
         Slider(min: 1, max: 100, divisions: 99, value: lowBatteryThreshold.toDouble(), label: '$lowBatteryThreshold%', onChanged: (v) => setState(() => lowBatteryThreshold = v.round())),
         const Divider(),
-        SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('High / Full Battery Voice Alert'), subtitle: Text('Alert while charging at $highBatteryThreshold%'), value: highBatteryVoice, onChanged: (v) => setState(() => highBatteryVoice = v)),
+        SwitchListTile(dense: true, visualDensity: const VisualDensity(horizontal: -2, vertical: -2), contentPadding: EdgeInsets.zero, title: const Text('High / Full Battery Voice Alert'), subtitle: Text('Alert while charging at $highBatteryThreshold%'), value: highBatteryVoice, onChanged: (v) => setState(() => highBatteryVoice = v)),
         Text('High battery threshold: $highBatteryThreshold%', style: const TextStyle(color: Colors.white70)),
         Slider(min: 1, max: 100, divisions: 99, value: highBatteryThreshold.toDouble(), label: '$highBatteryThreshold%', onChanged: (v) => setState(() => highBatteryThreshold = v.round())),
         const Divider(),
@@ -509,9 +507,9 @@ class _MainPageState extends State<MainPage> {
           onChanged: (v) => setState(() => whatsappMode = v ?? 'sender'),
         ),
         const SizedBox(height: 8),
-        SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Urgent Message Voice'), subtitle: const Text('ON: அவசர வார்த்தை இருந்தால் மட்டும் முழு மெசேஜ் வாசிக்கும்'), value: urgentVoice, onChanged: (v) => setState(() => urgentVoice = v)),
-        SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Group Summary Voice'), subtitle: const Text('Group மெசேஜ்களுக்கு சுருக்கமான அறிவிப்பு'), value: groupSummary, onChanged: (v) => setState(() => groupSummary = v)),
-        SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Earphone Only'), subtitle: const Text('Earphone இணைந்திருக்கும்போது மட்டுமே Voice'), value: earphoneOnly, onChanged: (v) => setState(() => earphoneOnly = v)),
+        SwitchListTile(dense: true, visualDensity: const VisualDensity(horizontal: -2, vertical: -2), contentPadding: EdgeInsets.zero, title: const Text('Urgent Message Voice'), subtitle: const Text('ON: அவசர வார்த்தை இருந்தால் மட்டும் முழு மெசேஜ் வாசிக்கும்'), value: urgentVoice, onChanged: (v) => setState(() => urgentVoice = v)),
+        SwitchListTile(dense: true, visualDensity: const VisualDensity(horizontal: -2, vertical: -2), contentPadding: EdgeInsets.zero, title: const Text('Group Summary Voice'), subtitle: const Text('Group மெசேஜ்களுக்கு சுருக்கமான அறிவிப்பு'), value: groupSummary, onChanged: (v) => setState(() => groupSummary = v)),
+        SwitchListTile(dense: true, visualDensity: const VisualDensity(horizontal: -2, vertical: -2), contentPadding: EdgeInsets.zero, title: const Text('Earphone Only'), subtitle: const Text('Earphone இணைந்திருக்கும்போது மட்டுமே Voice'), value: earphoneOnly, onChanged: (v) => setState(() => earphoneOnly = v)),
         const SizedBox(height: 8),
         DropdownButtonFormField<String>(
           value: voiceStyle,
@@ -552,8 +550,7 @@ class _MainPageState extends State<MainPage> {
       FilledButton.icon(onPressed: _listenWhatsAppReply, icon: const Icon(Icons.mic), label: const Text('Pending Message-ஐ கேட்க Mic அழுத்தவும்')),
       const Text('Voice reply manual-ஆக மட்டுமே தொடங்கும். பின்னணியில் microphone எப்போதும் கேட்காது.', style: TextStyle(fontSize: 12, color: Colors.white70)),
       const SizedBox(height: 8),
-      Text('Saved alerts: ' + nativeAlerts.length.toString(), style: const TextStyle(color: Colors.cyan)),
-      ...nativeAlerts.take(20).map((e) => ListTile(dense: true, leading: Icon(e['type'] == 'WhatsApp' ? Icons.chat : Icons.call_missed, color: Colors.cyan), title: Text((e['type'] ?? 'Alert').toString() + ': ' + (e['title'] ?? '').toString()), subtitle: Text((e['body'] ?? '').toString(), maxLines: 2, overflow: TextOverflow.ellipsis))),
+
     ]))),
     FilledButton.icon(onPressed:_addReminder,icon:const Icon(Icons.add_alarm),label:const Text('Add Reminder')),
     ...data['reminders']!.map((e)=>Card(child:CheckboxListTile(value:e['done']==true,title:Text(e['title']),subtitle:Text(_date(e['date'])+' • '+(DateTime.tryParse(e['date'] ?? '') == null ? '' : TimeOfDay.fromDateTime(DateTime.parse(e['date'])).format(context))+' • '+(e['detail']??'')),onChanged:(v)async{e['done']=v??false;await _save();}))),
