@@ -723,6 +723,7 @@ jobs:
           import java.util.Locale
           class EmiDueReceiver : BroadcastReceiver() {
               override fun onReceive(context: Context, intent: Intent) {
+                  val pending = goAsync()
                   val name = intent.getStringExtra("name") ?: "EMI"
                   val days = intent.getIntExtra("days", 0)
                   val id = intent.getIntExtra("id", System.currentTimeMillis().toInt())
@@ -733,17 +734,34 @@ jobs:
                   val whenText = if (days == 0) "இன்று" else "$days நாட்களில்"
                   builder.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("Balu EMI Reminder").setContentText("$name • Due $whenText").setAutoCancel(true)
                   manager.notify(id, builder.build())
-                  val text = "Boss, $name கட்டணம் செலுத்த வேண்டிய தேதி $whenText உள்ளது."
-                  val tts = TextToSpeech(context.applicationContext) { status ->
-                      if (status == TextToSpeech.SUCCESS) {
-                          ttsRef?.let { }
+                  val spokenText = "Boss, $name கட்டணம் செலுத்த வேண்டிய தேதி $whenText உள்ளது."
+                  val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+                  val finished = java.util.concurrent.atomic.AtomicBoolean(false)
+                  var speaker: TextToSpeech? = null
+                  fun finish() {
+                      if (finished.compareAndSet(false, true)) {
+                          try { speaker?.stop(); speaker?.shutdown() } catch (_: Exception) { }
+                          pending.finish()
                       }
                   }
-                  ttsRef = tts
-                  tts.setLanguage(Locale("ta", "IN"))
-                  tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "balu_emi_$id")
+                  mainHandler.postDelayed({ finish() }, 20000L)
+                  speaker = TextToSpeech(context.applicationContext) { status ->
+                      if (status != TextToSpeech.SUCCESS) { finish() }
+                      else {
+                          val engine = speaker ?: run { finish(); return@TextToSpeech }
+                          engine.setLanguage(Locale("ta", "IN"))
+                          engine.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+                              override fun onStart(utteranceId: String?) { }
+                              override fun onDone(utteranceId: String?) { finish() }
+                              @Deprecated("Deprecated in Java")
+                              override fun onError(utteranceId: String?) { finish() }
+                              override fun onError(utteranceId: String?, errorCode: Int) { finish() }
+                          })
+                          val result = engine.speak(spokenText, TextToSpeech.QUEUE_FLUSH, null, "balu_emi_$id")
+                          if (result == TextToSpeech.ERROR) finish()
+                      }
+                  }
               }
-              companion object { @Volatile private var ttsRef: TextToSpeech? = null }
           }
           EOF
           sed -i 's#</application>#<receiver android:name=".EmiDueReceiver" android:enabled="true" android:exported="false" /></application>#' android/app/src/main/AndroidManifest.xml
