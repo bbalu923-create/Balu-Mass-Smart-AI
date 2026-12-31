@@ -96,9 +96,9 @@ class _MainPageState extends State<MainPage> {
     groupSummary = p.getBool('balu_group_summary') ?? true;
     earphoneOnly = p.getBool('balu_earphone_only') ?? false;
     lowBatteryVoice = p.getBool('balu_low_battery_voice') ?? true;
-    lowBatteryThreshold = (p.getInt('balu_low_battery_threshold') ?? 20).clamp(1, 100);
+    lowBatteryThreshold = (p.getInt('balu_low_battery_threshold') ?? 20).clamp(1, 100).toInt();
     highBatteryVoice = p.getBool('balu_high_battery_voice') ?? true;
-    highBatteryThreshold = (p.getInt('balu_high_battery_threshold') ?? 90).clamp(1, 100);
+    highBatteryThreshold = (p.getInt('balu_high_battery_threshold') ?? 90).clamp(1, 100).toInt();
     final savedDelay = p.getInt('balu_missed_call_delay') ?? 5;
     missedCallDelayMinutes = [1, 5, 10].contains(savedDelay) ? savedDelay : 5;
     voiceStyle = p.getString('balu_voice_style') ?? 'friendly_male';
