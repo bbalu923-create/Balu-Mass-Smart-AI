@@ -21,3 +21,7 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/chennai_metro_bg.jpg
+    - assets/Balu_Smart_AI_Metro_Original.png
+    - assets/Balu_Smart_AI_Futuristic_Original.png
