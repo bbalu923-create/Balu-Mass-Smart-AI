@@ -170,6 +170,34 @@ class _MainPageState extends State<MainPage> {
     )));
   }
 
+  Future<void> _editMoney(Map<String,dynamic> item) async {
+    String type=item['type'] ?? 'கொடுத்த கடன்';
+    final name=TextEditingController(text:item['name'] ?? '');
+    final principal=TextEditingController(text:'${item['principal'] ?? item['amount'] ?? 0}');
+    final rate=TextEditingController(text:'${item['rate'] ?? 0}');
+    DateTime start=DateTime.tryParse(item['date'] ?? '') ?? DateTime.now();
+    await showDialog(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,refresh)=>AlertDialog(
+      title:const Text('கடன் விவரங்களை Edit செய்யவும்'),
+      content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+        DropdownButtonFormField<String>(value:type,decoration:const InputDecoration(labelText:'வகை'),items:const [
+          DropdownMenuItem(value:'கொடுத்த கடன்',child:Text('கொடுத்த கடன்')),
+          DropdownMenuItem(value:'வாங்கிய கடன்',child:Text('வாங்கிய கடன்')),
+          DropdownMenuItem(value:'Gold Loan',child:Text('Gold Loan')),
+        ],onChanged:(v)=>refresh(()=>type=v ?? type)),
+        TextField(controller:name,decoration:const InputDecoration(labelText:'பெயர் / வங்கி')),
+        TextField(controller:principal,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'முதல்தொகை ₹')),
+        if(type=='Gold Loan')TextField(controller:rate,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'வருட வட்டி %')),
+        ListTile(title:Text('தொடக்க தேதி: '+_date(start.toIso8601String())),trailing:const Icon(Icons.calendar_month),onTap:()async{final d=await _pick(start);if(d!=null)refresh(()=>start=d);}),
+      ])),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),FilledButton(onPressed:()async{
+        if(name.text.trim().isEmpty||_n(principal.text)<=0)return;
+        item['type']=type;item['name']=name.text.trim();item['principal']=_n(principal.text);item['rate']=_n(rate.text);item['date']=start.toIso8601String();
+        item['repaid']=_n(item['repaid']).clamp(0,_n(item['principal']));
+        await _save();if(ctx.mounted)Navigator.pop(ctx);
+      },child:const Text('Save Changes'))],
+    )));
+  }
+
   Future<void> _repay(Map<String,dynamic> item) async {
     final c=TextEditingController();
     await showDialog(context:context,builder:(ctx)=>AlertDialog(title:Text(item['name']+' – Repayment'),content:TextField(controller:c,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'செலுத்திய தொகை ₹')),actions:[
@@ -187,6 +215,27 @@ class _MainPageState extends State<MainPage> {
       TextField(controller:note,decoration:const InputDecoration(labelText:'குறிப்பு')),
       ListTile(title:Text('Due Date: '+_date(due.toIso8601String())),trailing:const Icon(Icons.calendar_month),onTap:()async{final d=await _pick(due);if(d!=null)refresh(()=>due=d);}),
     ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),FilledButton(onPressed:()async{if(name.text.trim().isEmpty||_n(amount.text)<=0)return;data['emi']!.add({'name':name.text.trim(),'amount':_n(amount.text),'note':note.text,'due':due.toIso8601String(),'paid':false});await _save();if(ctx.mounted)Navigator.pop(ctx);},child:const Text('Save'))])));
+  }
+
+  Future<void> _editEmi(Map<String,dynamic> item) async {
+    final name=TextEditingController(text:item['name'] ?? '');
+    final amount=TextEditingController(text:'${item['amount'] ?? 0}');
+    final note=TextEditingController(text:item['note'] ?? '');
+    DateTime due=DateTime.tryParse(item['due'] ?? '') ?? DateTime.now();
+    await showDialog(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,refresh)=>AlertDialog(
+      title:const Text('EMI / Bill Edit'),
+      content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+        TextField(controller:name,decoration:const InputDecoration(labelText:'Loan / Bill பெயர்')),
+        TextField(controller:amount,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'தொகை ₹')),
+        TextField(controller:note,decoration:const InputDecoration(labelText:'குறிப்பு')),
+        ListTile(title:Text('Due Date: '+_date(due.toIso8601String())),trailing:const Icon(Icons.calendar_month),onTap:()async{final d=await _pick(due);if(d!=null)refresh(()=>due=d);}),
+      ])),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),FilledButton(onPressed:()async{
+        if(name.text.trim().isEmpty||_n(amount.text)<=0)return;
+        item['name']=name.text.trim();item['amount']=_n(amount.text);item['note']=note.text;item['due']=due.toIso8601String();
+        await _save();if(ctx.mounted)Navigator.pop(ctx);
+      },child:const Text('Save Changes'))],
+    )));
   }
 
   Future<void> _addReminder() async {
@@ -363,7 +412,7 @@ class _MainPageState extends State<MainPage> {
     const Text('Money Management',style:TextStyle(fontSize:23,fontWeight:FontWeight.bold)),
     Row(children:[Expanded(child:_stat('கொடுத்த கடன்',_rs(_lent),Icons.call_made)),Expanded(child:_stat('வாங்கிய கடன்',_rs(_borrowed),Icons.call_received))]),
     FilledButton.icon(onPressed:_addMoney,icon:const Icon(Icons.add),label:const Text('புதிய பண பதிவு')),
-    ...data['money']!.map((e){final left=(_n(e['principal'])-_n(e['repaid'])).clamp(0,double.infinity);final gold=e['type']=='Gold Loan';return Card(child:ListTile(isThreeLine:true,title:Text(e['type']+' – '+e['name']),subtitle:Text('Principal: '+_rs(e['principal'])+'\nBalance: '+_rs(left)+(gold?'\nSimple interest till today: '+_rs(_interest(e)):'')),trailing:PopupMenuButton<String>(onSelected:(v)async{if(v=='repay')await _repay(e);if(v=='delete'){data['money']!.remove(e);await _save();}},itemBuilder:(_)=>const [PopupMenuItem(value:'repay',child:Text('Repayment')),PopupMenuItem(value:'delete',child:Text('Delete'))])));}),
+    ...data['money']!.map((e){final left=(_n(e['principal'])-_n(e['repaid'])).clamp(0,double.infinity);final gold=e['type']=='Gold Loan';return Card(child:ListTile(isThreeLine:true,title:Text(e['type']+' – '+e['name']),subtitle:Text('Principal: '+_rs(e['principal'])+'\nBalance: '+_rs(left)+(gold?'\nSimple interest till today: '+_rs(_interest(e)):'')),trailing:PopupMenuButton<String>(onSelected:(v)async{if(v=='edit')await _editMoney(e);if(v=='repay')await _repay(e);if(v=='delete'){data['money']!.remove(e);await _save();}},itemBuilder:(_)=>const [PopupMenuItem(value:'edit',child:Text('Edit loan details')),PopupMenuItem(value:'repay',child:Text('Add repayment')),PopupMenuItem(value:'delete',child:Text('Delete'))])));}),
     if(data['money']!.isEmpty)const Padding(padding:EdgeInsets.all(20),child:Text('பண பதிவு இல்லை')),
     const Divider(),const Text('Repayment History',style:TextStyle(fontWeight:FontWeight.bold)),
     ...data['repayments']!.map((e)=>ListTile(dense:true,title:Text(e['name']),subtitle:Text(_date(e['date'])),trailing:Text(_rs(e['amount'])))),
@@ -373,7 +422,7 @@ class _MainPageState extends State<MainPage> {
     const Text('EMI & Bills',style:TextStyle(fontSize:23,fontWeight:FontWeight.bold)),
     const Text('Due date reminder indicators: 10 / 5 / 3 days. Background notifications are not enabled yet.'),
     FilledButton.icon(onPressed:_addEmi,icon:const Icon(Icons.add),label:const Text('Add EMI / Bill')),
-    ...data['emi']!.map((e){final days=_days(e['due']);final paid=e['paid']==true;final status=paid?'Paid':days<0?'Overdue':days==0?'Due today':(days<=10?'Due in '+days.toString()+' days':'Upcoming');return Card(child:ListTile(isThreeLine:true,title:Text(e['name']),subtitle:Text(_rs(e['amount'])+' • Due '+_date(e['due'])+'\n'+(e['note']??'')+' • '+status),leading:Icon(paid?Icons.check_circle:Icons.event,color:paid?Colors.green:(days<=5?Colors.orange:Colors.cyan)),trailing:PopupMenuButton<String>(onSelected:(v)async{if(v=='toggle'){e['paid']=!paid;await _save();}if(v=='delete'){data['emi']!.remove(e);await _save();}},itemBuilder:(_)=>[PopupMenuItem(value:'toggle',child:Text(paid?'Mark unpaid':'Mark paid')),const PopupMenuItem(value:'delete',child:Text('Delete'))])));}),
+    ...data['emi']!.map((e){final days=_days(e['due']);final paid=e['paid']==true;final status=paid?'Paid':days<0?'Overdue':days==0?'Due today':(days<=10?'Due in '+days.toString()+' days':'Upcoming');return Card(child:ListTile(isThreeLine:true,title:Text(e['name']),subtitle:Text(_rs(e['amount'])+' • Due '+_date(e['due'])+'\n'+(e['note']??'')+' • '+status),leading:Icon(paid?Icons.check_circle:Icons.event,color:paid?Colors.green:(days<=5?Colors.orange:Colors.cyan)),trailing:PopupMenuButton<String>(onSelected:(v)async{if(v=='edit')await _editEmi(e);if(v=='toggle'){e['paid']=!paid;await _save();}if(v=='delete'){data['emi']!.remove(e);await _save();}},itemBuilder:(_)=>[const PopupMenuItem(value:'edit',child:Text('Edit EMI / Bill')),PopupMenuItem(value:'toggle',child:Text(paid?'Mark unpaid':'Mark paid')),const PopupMenuItem(value:'delete',child:Text('Delete'))])));}),
     if(data['emi']!.isEmpty)const Padding(padding:EdgeInsets.all(20),child:Text('EMI / Bill பதிவு இல்லை')),
   ]);
 
