@@ -39,8 +39,8 @@ jobs:
         shell: bash
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
-          sed -i 's#<application#<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.WAKE_LOCK" />\n    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />\n    <uses-permission android:name="android.permission.READ_CALL_LOG" />\n    <uses-permission android:name="android.permission.READ_CONTACTS" />\n    <uses-permission android:name="android.permission.READ_PHONE_STATE" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <application#' "$MANIFEST"
-          sed -i 's#</application>#<service android:name=".BaluNotificationListener" android:label="Balu Mass Smart AI Alerts" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" android:exported="true" android:process=":balu_alerts"><intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter></service><receiver android:name=".MissedCallReminderReceiver" android:enabled="true" android:exported="false" /><receiver android:name=".ScheduledReminderReceiver" android:enabled="true" android:exported="false" /><receiver android:name=".EmiDueReceiver" android:enabled="true" android:exported="false" /></application>#' "$MANIFEST"
+          sed -i 's#<application#<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.WAKE_LOCK" />\n    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />\n    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />\n    <uses-permission android:name="android.permission.READ_CALL_LOG" />\n    <uses-permission android:name="android.permission.READ_CONTACTS" />\n    <uses-permission android:name="android.permission.READ_PHONE_STATE" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <application#' "$MANIFEST"
+          sed -i 's#</application>#<service android:name=".BaluNotificationListener" android:label="Balu Mass Smart AI Alerts" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" android:exported="true" android:process=":balu_alerts"><intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter></service><receiver android:name=".MissedCallReminderReceiver" android:enabled="true" android:exported="false" /><receiver android:name=".ScheduledReminderReceiver" android:enabled="true" android:exported="false" /><receiver android:name=".EmiDueReceiver" android:enabled="true" android:exported="false" /><receiver android:name=".EmiBootReceiver" android:enabled="true" android:exported="false"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter></receiver></application>#' "$MANIFEST"
           mkdir -p android/app/src/main/kotlin/com/balumass/balu_mass_smart_ai
           cat > android/app/src/main/kotlin/com/balumass/balu_mass_smart_ai/MainActivity.kt <<'EOF'
           package com.balumass.balu_mass_smart_ai
@@ -765,6 +765,74 @@ jobs:
           }
           EOF
           sed -i 's#</application>#<receiver android:name=".EmiDueReceiver" android:enabled="true" android:exported="false" /></application>#' android/app/src/main/AndroidManifest.xml
+      - name: Restore EMI alarms after reboot and app update
+        working-directory: android_app
+        shell: bash
+        run: |
+          cat > android/app/src/main/kotlin/com/balumass/balu_mass_smart_ai/EmiBootReceiver.kt <<'EOF'
+          package com.balumass.balu_mass_smart_ai
+          import android.content.BroadcastReceiver
+          import android.content.Context
+          import android.content.Intent
+          import android.app.AlarmManager
+          import android.app.PendingIntent
+          import android.os.Build
+          import org.json.JSONObject
+          import java.time.Instant
+          import java.time.LocalDate
+          import java.time.ZoneId
+          import java.util.Calendar
+          class EmiBootReceiver : BroadcastReceiver() {
+              override fun onReceive(context: Context, intent: Intent) {
+                  if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+                  val pending = goAsync()
+                  Thread {
+                      try {
+                          val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+                          val raw = prefs.getString("flutter.balu_smart_data_v2", null)
+                              ?: prefs.getString("flutter.balu_smart_data", null)
+                          if (!raw.isNullOrBlank()) {
+                              val root = JSONObject(raw)
+                              val items = root.optJSONArray("emi")
+                              val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                              val now = System.currentTimeMillis()
+                              if (items != null) {
+                                  for (i in 0 until items.length()) {
+                                      val item = items.optJSONObject(i) ?: continue
+                                      if (item.optBoolean("paid", false)) continue
+                                      val name = item.optString("name", "EMI")
+                                      val dueText = item.optString("due", item.optString("date", ""))
+                                      val due = try { Instant.parse(dueText).toEpochMilli() } catch (_: Exception) {
+                                          try { LocalDate.parse(dueText.take(10)).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() } catch (_: Exception) { 0L }
+                                      }
+                                      if (due <= now) continue
+                                      for (days in listOf(10, 5, 3)) {
+                                          val cal = Calendar.getInstance().apply {
+                                              timeInMillis = due
+                                              add(Calendar.DAY_OF_YEAR, -days)
+                                              set(Calendar.HOUR_OF_DAY, 9); set(Calendar.MINUTE, 0)
+                                              set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+                                          }
+                                          val trigger = cal.timeInMillis
+                                          if (trigger <= now) continue
+                                          val requestId = ("$name|$due|$days").hashCode() and 0x7fffffff
+                                          val alarmIntent = Intent(context, EmiDueReceiver::class.java).apply {
+                                              putExtra("name", name); putExtra("days", days); putExtra("id", requestId)
+                                          }
+                                          val pi = PendingIntent.getBroadcast(context, requestId, alarmIntent,
+                                              PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarm.canScheduleExactAlarms())
+                                              alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pi)
+                                          else alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pi)
+                                      }
+                                  }
+                              }
+                          }
+                      } catch (_: Exception) { } finally { pending.finish() }
+                  }.start()
+              }
+          }
+          EOF
       - name: Download original Balu Smart AI images
         working-directory: android_app
         shell: bash
