@@ -74,6 +74,40 @@ jobs:
                       when (call.method) {
                           "openAccess" -> { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); result.success(true) }
                           "openExactAlarmSettings" -> { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) { startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)) }; result.success(true) }
+                          "scheduleEmiAlerts" -> {
+                              val items = call.argument<ArrayList<HashMap<String, Any>>>("items") ?: arrayListOf()
+                              val alarm = getSystemService(android.content.Context.ALARM_SERVICE) as android.app.AlarmManager
+                              val prefs = getSharedPreferences("balu_emi_alarm_ids", MODE_PRIVATE)
+                              val oldIds = prefs.getStringSet("ids", emptySet())?.toSet() ?: emptySet()
+                              oldIds.forEach { raw -> raw.toIntOrNull()?.let { oldId ->
+                                  val oldIntent = Intent(this, EmiDueReceiver::class.java)
+                                  val oldPending = android.app.PendingIntent.getBroadcast(this, oldId, oldIntent, android.app.PendingIntent.FLAG_NO_CREATE or android.app.PendingIntent.FLAG_IMMUTABLE)
+                                  if (oldPending != null) { alarm.cancel(oldPending); oldPending.cancel() }
+                              } }
+                              val nextIds = mutableSetOf<String>()
+                              val now = System.currentTimeMillis()
+                              items.forEach { item ->
+                                  val name = item["name"]?.toString() ?: "EMI"
+                                  val due = (item["due"] as? Number)?.toLong() ?: 0L
+                                  val paid = item["paid"] as? Boolean ?: false
+                                  if (!paid && due > now) {
+                                      listOf(10, 5, 3).forEach { days ->
+                                          val cal = java.util.Calendar.getInstance().apply { timeInMillis = due; add(java.util.Calendar.DAY_OF_YEAR, -days); set(java.util.Calendar.HOUR_OF_DAY, 9); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }
+                                          val trigger = cal.timeInMillis
+                                          if (trigger > now) {
+                                              val requestId = ("$name|$due|$days").hashCode() and 0x7fffffff
+                                              val intent = Intent(this, EmiDueReceiver::class.java).apply { putExtra("name", name); putExtra("days", days); putExtra("id", requestId) }
+                                              val pending = android.app.PendingIntent.getBroadcast(this, requestId, intent, android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
+                                              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarm.canScheduleExactAlarms()) alarm.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, trigger, pending)
+                                              else alarm.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, trigger, pending)
+                                              nextIds.add(requestId.toString())
+                                          }
+                                      }
+                                  }
+                              }
+                              prefs.edit().putStringSet("ids", nextIds).apply()
+                              result.success(true)
+                          }
                           "scheduleReminder" -> { val id = call.argument<Number>("id")?.toInt() ?: 0; val title = call.argument<String>("title") ?: "Reminder"; val detail = call.argument<String>("detail") ?: ""; val time = call.argument<Number>("time")?.toLong() ?: 0L; val alarm = getSystemService(android.content.Context.ALARM_SERVICE) as android.app.AlarmManager; val intent = Intent(this, ScheduledReminderReceiver::class.java).apply { putExtra("title", title); putExtra("detail", detail); putExtra("id", id) }; val pending = android.app.PendingIntent.getBroadcast(this, id, intent, android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE); if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarm.canScheduleExactAlarms()) { result.error("ALARM_PERMISSION", "Allow exact alarms in Android settings to use scheduled reminders.", null) } else { alarm.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, time, pending); result.success(true) } }
                           "getEvents" -> result.success(getSharedPreferences("balu_alerts", MODE_PRIVATE).getString("events", "[]"))
                           "clearEvents" -> { getSharedPreferences("balu_alerts", MODE_PRIVATE).edit().putString("events", "[]").apply(); result.success(true) }
@@ -672,6 +706,47 @@ jobs:
               }
           }
           EOF
+      - name: Add EMI due date background alerts
+        working-directory: android_app
+        shell: bash
+        run: |
+          cat > android/app/src/main/kotlin/com/balumass/balu_mass_smart_ai/EmiDueReceiver.kt <<'EOF'
+          package com.balumass.balu_mass_smart_ai
+          import android.app.BroadcastReceiver
+          import android.app.Notification
+          import android.app.NotificationChannel
+          import android.app.NotificationManager
+          import android.content.Context
+          import android.content.Intent
+          import android.os.Build
+          import android.speech.tts.TextToSpeech
+          import java.util.Locale
+          class EmiDueReceiver : BroadcastReceiver() {
+              override fun onReceive(context: Context, intent: Intent) {
+                  val name = intent.getStringExtra("name") ?: "EMI"
+                  val days = intent.getIntExtra("days", 0)
+                  val id = intent.getIntExtra("id", System.currentTimeMillis().toInt())
+                  val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                  val channel = "balu_emi_due_alerts"
+                  if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(NotificationChannel(channel, "EMI and bill due reminders", NotificationManager.IMPORTANCE_HIGH))
+                  val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, channel) else Notification.Builder(context)
+                  val whenText = if (days == 0) "இன்று" else "$days நாட்களில்"
+                  builder.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("Balu EMI Reminder").setContentText("$name • Due $whenText").setAutoCancel(true)
+                  manager.notify(id, builder.build())
+                  val text = "Boss, $name கட்டணம் செலுத்த வேண்டிய தேதி $whenText உள்ளது."
+                  val tts = TextToSpeech(context.applicationContext) { status ->
+                      if (status == TextToSpeech.SUCCESS) {
+                          ttsRef?.let { }
+                      }
+                  }
+                  ttsRef = tts
+                  tts.setLanguage(Locale("ta", "IN"))
+                  tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "balu_emi_$id")
+              }
+              companion object { @Volatile private var ttsRef: TextToSpeech? = null }
+          }
+          EOF
+          sed -i 's#</application>#<receiver android:name=".EmiDueReceiver" android:enabled="true" android:exported="false" /></application>#' android/app/src/main/AndroidManifest.xml
       - name: Get packages
         working-directory: android_app
         run: flutter pub get
