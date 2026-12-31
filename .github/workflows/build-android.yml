@@ -574,7 +574,7 @@ jobs:
                   val senderName = senderText.ifBlank { senderPerson?.name?.toString()?.trim().orEmpty() }
                   val title = if (notificationTitle.isBlank() || notificationTitle.equals("WhatsApp", true) || notificationTitle.equals("WhatsApp Business", true)) senderName.ifBlank { notificationTitle } else notificationTitle
                   val rawBody = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
-                  val body = newestMessage.ifBlank { rawBody }newestMessage.ifBlank { rawBody }
+                  val body = newestMessage.ifBlank { rawBody }
                   if (title.isBlank() && body.isBlank()) return
                   // Suppress repeated WhatsApp notification callbacks for the same message,
                   // even when another chat notification arrived between the duplicate callbacks.
