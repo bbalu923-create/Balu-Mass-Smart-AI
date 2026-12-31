@@ -488,12 +488,8 @@ jobs:
                       } || title.contains("WhatsApp Business", ignoreCase = true) ||
                           title.contains("business account", ignoreCase = true)
                       val shouldSpeak = mode != "normal" && allowedByEarphone
-                      if (isBusinessOrPromo || isMultiChatSummary) {
+                      if (isGroupLike || isMultiChatSummary || isBusinessOrPromo) {
                           alertImmediately(kind, title, body, spoken, false)
-                      } else if (isGroupLike) {
-                          val groupName = cleanForSpeech(conversationTitle.ifBlank { title }).ifBlank { "WhatsApp குழு" }
-                          val groupSpeech = "Boss, $groupName குழுவில் புதிய மெசேஜ் வந்துள்ளது. $speechBody"
-                          alertImmediately(kind, title, body, groupSpeech, groupOn && shouldSpeak)
                       } else if (shouldSpeak) {
                           val sender = speechTitle.ifBlank { "ஒருவர்" }
                           val speech = if (hasUrgentPhrase) {
