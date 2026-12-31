@@ -826,6 +826,11 @@ jobs:
               ET.SubElement(f,"category",{ns+"name":"android.intent.category.LAUNCHER"})
           ET.register_namespace("android","http://schemas.android.com/apk/res/android")
           tree.write(manifest,encoding="utf-8",xml_declaration=True)
+          # Normalize any malformed leading-dot launcher resource references before AAPT links resources.
+          manifest_text = manifest.read_text()
+          manifest_text = manifest_text.replace("@mipmap/.balu_futuristic", "@mipmap/balu_futuristic")
+          manifest_text = manifest_text.replace("@mipmap/.balu_metro", "@mipmap/balu_metro")
+          manifest.write_text(manifest_text)
           PY
           sed -i '/class MainActivity : FlutterActivity() {/a\\              override fun onCreate(savedInstanceState: Bundle?) {\\n                  super.onCreate(savedInstanceState)\\n                  val prefs = getSharedPreferences("balu_launcher", MODE_PRIVATE)\\n                  val useMetro = !prefs.getBoolean("last_was_metro", false)\\n                  val pm = packageManager\\n                  val futuristic = android.content.ComponentName(this, "$packageName.BaluFuturisticLauncher")\\n                  val metro = android.content.ComponentName(this, "$packageName.BaluMetroLauncher")\\n                  pm.setComponentEnabledSetting(futuristic, if (useMetro) android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED else android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED, android.content.pm.PackageManager.DONT_KILL_APP)\\n                  pm.setComponentEnabledSetting(metro, if (useMetro) android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED else android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED, android.content.pm.PackageManager.DONT_KILL_APP)\\n                  prefs.edit().putBoolean("last_was_metro", useMetro).apply()\\n              }' android/app/src/main/kotlin/com/balumass/balu_mass_smart_ai/MainActivity.kt
       - name: Get packages
