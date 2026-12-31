@@ -773,6 +773,61 @@ jobs:
           curl -fL --retry 3 'https://github.com/user-attachments/assets/c66fc689-0737-4a22-8275-eb69841eb994' -o assets/chennai_metro_bg.jpg
           curl -fL --retry 3 'https://github.com/user-attachments/assets/6657cbb8-6187-4cdb-a030-b32e44d30f37' -o assets/Balu_Smart_AI_Metro_Original.png
           curl -fL --retry 3 'https://github.com/user-attachments/assets/834cb900-df31-452e-8e2a-46289e2e6489' -o assets/Balu_Smart_AI_Futuristic_Original.png
+      - name: Generate original launcher icon resources and switching aliases
+        working-directory: android_app
+        shell: bash
+        run: |
+          python3 -m pip install --user pillow
+          python3 - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          root = Path("android/app/src/main")
+          res = root / "res"
+          specs = {"balu_futuristic": Path("assets/Balu_Smart_AI_Futuristic_Original.png"),
+                   "balu_metro": Path("assets/Balu_Smart_AI_Metro_Original.png")}
+          sizes = {"mipmap-mdpi":48, "mipmap-hdpi":72, "mipmap-xhdpi":96,
+                   "mipmap-xxhdpi":144, "mipmap-xxxhdpi":192}
+          for folder, size in sizes.items():
+              d = res / folder
+              d.mkdir(parents=True, exist_ok=True)
+              for name, source in specs.items():
+                  im = Image.open(source).convert("RGBA")
+                  im.thumbnail((int(size*.78), int(size*.78)), Image.Resampling.LANCZOS)
+                  canvas = Image.new("RGBA", (size,size), (0,0,0,0))
+                  canvas.alpha_composite(im, ((size-im.width)//2,(size-im.height)//2))
+                  canvas.save(d / (name + ".png"), optimize=True)
+          # Adaptive icon foregrounds preserve the full original artwork, fitted without cropping.
+          for name, source in specs.items():
+              d = res / "drawable"
+              d.mkdir(parents=True, exist_ok=True)
+              im = Image.open(source).convert("RGBA")
+              im.thumbnail((432,432), Image.Resampling.LANCZOS)
+              canvas = Image.new("RGBA",(432,432),(0,0,0,0))
+              canvas.alpha_composite(im,((432-im.width)//2,(432-im.height)//2))
+              canvas.save(d/(name+"_foreground.png"), optimize=True)
+              (res/"mipmap-anydpi-v26").mkdir(parents=True,exist_ok=True)
+              (res/"mipmap-anydpi-v26"/(name+".xml")).write_text(
+                  '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@android:color/black"/><foreground android:drawable="@drawable/'+name+'_foreground"/></adaptive-icon>')
+          manifest = root / "AndroidManifest.xml"
+          tree = ET.parse(manifest); app = tree.getroot().find("application")
+          ns = "{http://schemas.android.com/apk/res/android}"
+          main = next(a for a in app.findall("activity") if a.get(ns+"name") == ".MainActivity")
+          for f in list(main.findall("intent-filter")):
+              if any(x.get(ns+"name") == "android.intent.action.MAIN" for x in f.findall("action")):
+                  main.remove(f)
+          for alias, icon, label in [(".BaluFuturisticLauncher",".balu_futuristic","Balu Smart AI"),
+                                     (".BaluMetroLauncher",".balu_metro","Balu Metro AI")]:
+              a = ET.SubElement(app,"activity-alias",{ns+"name":alias,ns+"targetActivity":".MainActivity",
+                  ns+"enabled":"false",ns+"exported":"true",ns+"icon":"@mipmap/"+icon,
+                  ns+"label":label})
+              f=ET.SubElement(a,"intent-filter")
+              ET.SubElement(f,"action",{ns+"name":"android.intent.action.MAIN"})
+              ET.SubElement(f,"category",{ns+"name":"android.intent.category.LAUNCHER"})
+          ET.register_namespace("android","http://schemas.android.com/apk/res/android")
+          tree.write(manifest,encoding="utf-8",xml_declaration=True)
+          PY
+          sed -i '/override fun onCreate() {/a\                  val prefs = getSharedPreferences("balu_launcher", MODE_PRIVATE)\n                  val useMetro = !prefs.getBoolean("last_was_metro", false)\n                  val pm = packageManager\n                  val futuristic = android.content.ComponentName(this, "$packageName.BaluFuturisticLauncher")\n                  val metro = android.content.ComponentName(this, "$packageName.BaluMetroLauncher")\n                  pm.setComponentEnabledSetting(futuristic, if (useMetro) android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED else android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED, android.content.pm.PackageManager.DONT_KILL_APP)\n                  pm.setComponentEnabledSetting(metro, if (useMetro) android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED else android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED, android.content.pm.PackageManager.DONT_KILL_APP)\n                  prefs.edit().putBoolean("last_was_metro", useMetro).apply()' android/app/src/main/kotlin/com/balumass/balu_mass_smart_ai/BaluNotificationListener.kt
       - name: Get packages
         working-directory: android_app
         run: flutter pub get
