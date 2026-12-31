@@ -63,6 +63,11 @@ class _MainPageState extends State<MainPage> {
   bool urgentVoice = true;
   bool groupSummary = true;
   bool earphoneOnly = false;
+  bool lowBatteryVoice = true;
+  int lowBatteryThreshold = 20;
+  bool highBatteryVoice = true;
+  int highBatteryThreshold = 90;
+  int missedCallDelayMinutes = 5;
   String voiceStyle = 'friendly_male';
   final priorityContacts = TextEditingController();
   final urgentWords = TextEditingController(text: 'urgent, emergency, immediate, call me, அவசரம், உடனே, முக்கியம்');
@@ -90,6 +95,12 @@ class _MainPageState extends State<MainPage> {
     urgentVoice = p.getBool('balu_urgent_voice') ?? true;
     groupSummary = p.getBool('balu_group_summary') ?? true;
     earphoneOnly = p.getBool('balu_earphone_only') ?? false;
+    lowBatteryVoice = p.getBool('balu_low_battery_voice') ?? true;
+    lowBatteryThreshold = (p.getInt('balu_low_battery_threshold') ?? 20).clamp(1, 100);
+    highBatteryVoice = p.getBool('balu_high_battery_voice') ?? true;
+    highBatteryThreshold = (p.getInt('balu_high_battery_threshold') ?? 90).clamp(1, 100);
+    final savedDelay = p.getInt('balu_missed_call_delay') ?? 5;
+    missedCallDelayMinutes = [1, 5, 10].contains(savedDelay) ? savedDelay : 5;
     voiceStyle = p.getString('balu_voice_style') ?? 'friendly_male';
     priorityContacts.text = p.getString('balu_priority_contacts') ?? '';
     urgentWords.text = p.getString('balu_urgent_words') ?? urgentWords.text;
@@ -429,6 +440,11 @@ class _MainPageState extends State<MainPage> {
     await p.setBool('balu_urgent_voice', urgentVoice);
     await p.setBool('balu_group_summary', groupSummary);
     await p.setBool('balu_earphone_only', earphoneOnly);
+    await p.setBool('balu_low_battery_voice', lowBatteryVoice);
+    await p.setInt('balu_low_battery_threshold', lowBatteryThreshold);
+    await p.setBool('balu_high_battery_voice', highBatteryVoice);
+    await p.setInt('balu_high_battery_threshold', highBatteryThreshold);
+    await p.setInt('balu_missed_call_delay', missedCallDelayMinutes);
     await p.setString('balu_voice_style', voiceStyle);
     await p.setString('balu_priority_contacts', priorityContacts.text.trim());
     await p.setString('balu_urgent_words', urgentWords.text.trim());
@@ -437,6 +453,37 @@ class _MainPageState extends State<MainPage> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('WhatsApp Smart Settings சேமிக்கப்பட்டது')));
     }
   }
+
+  Widget _batteryAndCallSettings() => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Row(children: [Icon(Icons.battery_charging_full, color: Colors.greenAccent), SizedBox(width: 9), Expanded(child: Text('Battery & Missed Call Settings', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)))]),
+        const SizedBox(height: 8),
+        SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Low Battery Voice Alert'), subtitle: Text('Alert at $lowBatteryThreshold%'), value: lowBatteryVoice, onChanged: (v) => setState(() => lowBatteryVoice = v)),
+        Text('Low battery threshold: $lowBatteryThreshold%', style: const TextStyle(color: Colors.white70)),
+        Slider(min: 1, max: 100, divisions: 99, value: lowBatteryThreshold.toDouble(), label: '$lowBatteryThreshold%', onChanged: (v) => setState(() => lowBatteryThreshold = v.round())),
+        const Divider(),
+        SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('High / Full Battery Voice Alert'), subtitle: Text('Alert while charging at $highBatteryThreshold%'), value: highBatteryVoice, onChanged: (v) => setState(() => highBatteryVoice = v)),
+        Text('High battery threshold: $highBatteryThreshold%', style: const TextStyle(color: Colors.white70)),
+        Slider(min: 1, max: 100, divisions: 99, value: highBatteryThreshold.toDouble(), label: '$highBatteryThreshold%', onChanged: (v) => setState(() => highBatteryThreshold = v.round())),
+        const Divider(),
+        const Text('Missed Call Reminder Delay', style: TextStyle(fontWeight: FontWeight.w600)),
+        const SizedBox(height: 6),
+        SegmentedButton<int>(
+          segments: const [
+            ButtonSegment<int>(value: 1, label: Text('1 min')),
+            ButtonSegment<int>(value: 5, label: Text('5 min')),
+            ButtonSegment<int>(value: 10, label: Text('10 min')),
+          ],
+          selected: {missedCallDelayMinutes},
+          onSelectionChanged: (values) => setState(() => missedCallDelayMinutes = values.first),
+        ),
+        const SizedBox(height: 12),
+        SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: _saveWhatsAppSettings, icon: const Icon(Icons.save), label: const Text('Save Battery & Call Settings'))),
+      ]),
+    ),
+  );
 
   Widget _whatsAppSmartSettings() => Card(
     child: Padding(
@@ -490,6 +537,7 @@ class _MainPageState extends State<MainPage> {
 
   Widget _alerts()=>ListView(padding:const EdgeInsets.all(16),children:[
     const Text('Reminders & Alerts',style:TextStyle(fontSize:23,fontWeight:FontWeight.bold)),
+    _batteryAndCallSettings(),
     _whatsAppSmartSettings(),
     Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Row(children: [Icon(Icons.notifications_active, color: Colors.cyan), SizedBox(width: 10), Expanded(child: Text('Missed Call & WhatsApp Alerts', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)))]),
