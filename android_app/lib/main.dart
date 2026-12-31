@@ -627,27 +627,186 @@ class _MainPageState extends State<MainPage> {
     ),
   );
 
-  Widget _alerts()=>ListView(padding:const EdgeInsets.all(16),children:[
-    const Text('Reminders & Alerts',style:TextStyle(fontSize:23,fontWeight:FontWeight.bold)),
-    _batteryAndCallSettings(),
-    _whatsAppSmartSettings(),
-    Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Row(children: [Icon(Icons.notifications_active, color: Colors.cyan), SizedBox(width: 10), Expanded(child: Text('Missed Call & WhatsApp Alerts', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)))]),
-      const SizedBox(height: 8),
-      const Text('Notification Access ON செய்தால் WhatsApp notification preview-ஐ ஆப் கண்டறியும். Smart Mode-ல் urgent அல்லது priority message இருந்தால் மட்டுமே Voice Alert வரும்.'),
-      const SizedBox(height: 12),
-      SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: _openAlertAccess, icon: const Icon(Icons.settings), label: const Text('Enable Notification Access'))),
-      
-      const SizedBox(height: 8),
-      FilledButton.icon(onPressed: _listenWhatsAppReply, icon: const Icon(Icons.mic), label: const Text('Pending Message-ஐ கேட்க Mic அழுத்தவும்')),
-      const Text('Voice reply manual-ஆக மட்டுமே தொடங்கும். பின்னணியில் microphone எப்போதும் கேட்காது.', style: TextStyle(fontSize: 12, color: Colors.white70)),
-      const SizedBox(height: 8),
+  Widget _alertGlassCard({required Widget child, Color accent = const Color(0xFFB94BFF)}) => Container(
+    margin: const EdgeInsets.only(bottom: 12),
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(22),
+      gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xCC38205B), Color(0xEE170B2D)]),
+      border: Border.all(color: accent.withOpacity(.65), width: 1.2),
+      boxShadow: [BoxShadow(color: accent.withOpacity(.12), blurRadius: 14)],
+    ),
+    child: child,
+  );
 
-    ]))),
-    FilledButton.icon(onPressed:_addReminder,icon:const Icon(Icons.add_alarm),label:const Text('Add Reminder')),
-    ...data['reminders']!.map((e)=>Card(child:CheckboxListTile(value:e['done']==true,title:Text(e['title']),subtitle:Text(_date(e['date'])+' • '+(DateTime.tryParse(e['date'] ?? '') == null ? '' : TimeOfDay.fromDateTime(DateTime.parse(e['date'])).format(context))+' • '+(e['detail']??'')),onChanged:(v)async{e['done']=v??false;await _save();}))),
-    if(data['reminders']!.isEmpty)const Padding(padding:EdgeInsets.all(20),child:Text('Reminder இல்லை')),
-    const Divider(),const Text('Upcoming EMI Alerts',style:TextStyle(fontWeight:FontWeight.bold)),
-    ...data['emi']!.where((e)=>e['paid']!=true && _days(e['due'])<=10).map((e)=>ListTile(leading:const Icon(Icons.warning_amber,color:Colors.orange),title:Text(e['name']),subtitle:Text(_days(e['due']).toString()+' days • '+_date(e['due'])),trailing:Text(_rs(e['amount'])))),
-  ]);
+  Widget _alertSwitchRow({required IconData icon, required Color color, required String title, required String subtitle, required bool value, required ValueChanged<bool> onChanged}) => _alertGlassCard(
+    accent: color,
+    child: Row(children: [
+      Icon(icon, color: color, size: 31),
+      const SizedBox(width: 14),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white)),
+        const SizedBox(height: 3),
+        Text(subtitle, style: const TextStyle(fontSize: 11, color: Color(0xFFDCCFEA))),
+      ])),
+      Switch(value: value, activeColor: const Color(0xFFD76BFF), onChanged: onChanged),
+    ]),
+  );
+
+  Widget _alerts()=>ListView(
+    padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+    children: [
+      Row(children: [
+        const Expanded(child: Text('வணக்கம் Boss!', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900, color: Colors.white))),
+        IconButton(onPressed: _openAlertAccess, icon: const Icon(Icons.notifications_active_rounded, color: Color(0xFFFFD45C), size: 28)),
+      ]),
+      const Text('Alert Settings', style: TextStyle(fontSize: 14, color: Color(0xFFE7D8F4))),
+      const SizedBox(height: 18),
+      _alertGlassCard(
+        accent: const Color(0xFFD45BFF),
+        child: Row(children: [
+          const Icon(Icons.notifications_active_rounded, color: Color(0xFFFFD45C), size: 42),
+          const SizedBox(width: 14),
+          const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Alert Settings', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Colors.white)),
+            Text('Manage your alerts and notifications', style: TextStyle(fontSize: 12, color: Color(0xFFE3D3F0))),
+          ])),
+        ]),
+      ),
+      _alertSwitchRow(
+        icon: Icons.chat_rounded, color: const Color(0xFF45D77A),
+        title: 'WhatsApp Voice Alert',
+        subtitle: 'Incoming WhatsApp messages read aloud',
+        value: whatsappMode != 'normal',
+        onChanged: (v) => setState(() => whatsappMode = v ? 'sender' : 'normal'),
+      ),
+      _alertSwitchRow(
+        icon: Icons.phone_callback_rounded, color: const Color(0xFFFF6C9D),
+        title: 'Urgent Message Voice',
+        subtitle: 'Read urgent WhatsApp messages aloud',
+        value: urgentVoice,
+        onChanged: (v) => setState(() => urgentVoice = v),
+      ),
+      _alertGlassCard(
+        accent: const Color(0xFFC16BFF),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Row(children: [
+            Icon(Icons.alarm_rounded, color: Color(0xFFC98AFF), size: 32),
+            SizedBox(width: 12),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Missed Call Alert Delay', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Colors.white)),
+              Text('Remind again after', style: TextStyle(fontSize: 12, color: Color(0xFFDCCFEA))),
+            ])),
+          ]),
+          const SizedBox(height: 12),
+          SegmentedButton<int>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment<int>(value: 1, label: Text('1 Min')),
+              ButtonSegment<int>(value: 5, label: Text('5 Min')),
+              ButtonSegment<int>(value: 10, label: Text('10 Min')),
+            ],
+            selected: {missedCallDelayMinutes},
+            onSelectionChanged: (values) => setState(() => missedCallDelayMinutes = values.first),
+          ),
+        ]),
+      ),
+      _alertSwitchRow(
+        icon: Icons.battery_charging_full_rounded, color: const Color(0xFF79E99A),
+        title: 'Low Battery Voice Alert',
+        subtitle: 'Alert when battery is below $lowBatteryThreshold%',
+        value: lowBatteryVoice,
+        onChanged: (v) => setState(() => lowBatteryVoice = v),
+      ),
+      _alertSwitchRow(
+        icon: Icons.volume_up_rounded, color: const Color(0xFF55DDF5),
+        title: 'High / Full Battery Voice Alert',
+        subtitle: 'Alert while charging at $highBatteryThreshold%',
+        value: highBatteryVoice,
+        onChanged: (v) => setState(() => highBatteryVoice = v),
+      ),
+      _alertGlassCard(
+        accent: const Color(0xFF6DDCF5),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Voice & Notification Options', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 5),
+          _compactSwitch('Group Summary Voice', 'சுருக்கமான group அறிவிப்பு', groupSummary, (v) => setState(() => groupSummary = v)),
+          _compactSwitch('Earphone Only', 'Earphone இணைந்திருக்கும்போது மட்டும்', earphoneOnly, (v) => setState(() => earphoneOnly = v)),
+          const SizedBox(height: 6),
+          Text('Low battery threshold: $lowBatteryThreshold%', style: const TextStyle(fontSize: 12, color: Colors.white70)),
+          Slider(min: 1, max: 100, divisions: 99, value: lowBatteryThreshold.toDouble(), label: '$lowBatteryThreshold%', onChanged: (v) => setState(() => lowBatteryThreshold = v.round())),
+          Text('High battery threshold: $highBatteryThreshold%', style: const TextStyle(fontSize: 12, color: Colors.white70)),
+          Slider(min: 1, max: 100, divisions: 99, value: highBatteryThreshold.toDouble(), label: '$highBatteryThreshold%', onChanged: (v) => setState(() => highBatteryThreshold = v.round())),
+          SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: _openAlertAccess, icon: const Icon(Icons.settings), label: const Text('Enable Notification Access'))),
+          SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: _saveWhatsAppSettings, icon: const Icon(Icons.save), label: const Text('Save Alert Settings'))),
+        ]),
+      ),
+      _alertGlassCard(
+        accent: const Color(0xFFB94BFF),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('WhatsApp Smart Control', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<String>(
+            value: whatsappMode,
+            decoration: const InputDecoration(labelText: 'Voice Mode'),
+            items: const [
+              DropdownMenuItem(value: 'normal', child: Text('Normal – Voice வேண்டாம்')),
+              DropdownMenuItem(value: 'sender', child: Text('Sender Only – யார் அனுப்பினார்கள் மட்டும்')),
+              DropdownMenuItem(value: 'urgent', child: Text('Urgent Only – அவசரம் இருந்தால் முழு மெசேஜ்')),
+              DropdownMenuItem(value: 'summary', child: Text('Summary – Group தகவல் மட்டும்')),
+              DropdownMenuItem(value: 'full', child: Text('Full Voice – எல்லா மெசேஜ்களும்')),
+            ],
+            onChanged: (v) => setState(() => whatsappMode = v ?? 'sender'),
+          ),
+          const SizedBox(height: 8),
+          _compactSwitch('Priority / Urgent Voice', 'அவசர வார்த்தை இருந்தால் முழு மெசேஜ் வாசிக்கும்', urgentVoice, (v) => setState(() => urgentVoice = v)),
+          DropdownButtonFormField<String>(
+            value: voiceStyle,
+            decoration: const InputDecoration(labelText: 'Assistant Voice Style'),
+            items: const [
+              DropdownMenuItem(value: 'deep_male', child: Text('ஆண் – Deep & Professional')),
+              DropdownMenuItem(value: 'friendly_male', child: Text('ஆண் – Friendly & Natural')),
+              DropdownMenuItem(value: 'soft_female', child: Text('பெண் – Soft & Natural')),
+            ],
+            onChanged: (v) => setState(() => voiceStyle = v ?? 'friendly_male'),
+          ),
+          const SizedBox(height: 8),
+          TextField(controller: priorityContacts, decoration: const InputDecoration(labelText: 'Priority Contacts', hintText: 'பெயர்களை comma வைத்து எழுதவும்')),
+          const SizedBox(height: 8),
+          TextField(controller: urgentWords, minLines: 2, maxLines: 3, decoration: const InputDecoration(labelText: 'Urgent Keywords')),
+          const SizedBox(height: 8),
+          SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: _saveWhatsAppSettings, icon: const Icon(Icons.save), label: const Text('Save Smart Settings'))),
+        ]),
+      ),
+      _alertGlassCard(
+        accent: const Color(0xFF55DDF5),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Missed Call & WhatsApp Access', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 6),
+          const Text('Notification Access ON செய்தால் WhatsApp notification preview-ஐ ஆப் கண்டறியும். Voice reply manual-ஆக மட்டுமே தொடங்கும்.', style: TextStyle(fontSize: 12, color: Colors.white70)),
+          const SizedBox(height: 8),
+          SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: _openAlertAccess, icon: const Icon(Icons.settings), label: const Text('Enable Notification Access'))),
+          SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: _listenWhatsAppReply, icon: const Icon(Icons.mic), label: const Text('Pending Message-ஐ கேட்க Mic அழுத்தவும்'))),
+        ]),
+      ),
+      const SizedBox(height: 8),
+      const Text('Reminders', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+      FilledButton.icon(onPressed: _addReminder, icon: const Icon(Icons.add_alarm), label: const Text('Add Reminder')),
+      ...data['reminders']!.map((e) => Card(child: CheckboxListTile(
+        value: e['done'] == true,
+        title: Text(e['title']),
+        subtitle: Text(_date(e['date']) + ' • ' + (DateTime.tryParse(e['date'] ?? '') == null ? '' : TimeOfDay.fromDateTime(DateTime.parse(e['date'])).format(context)) + ' • ' + (e['detail'] ?? '')),
+        onChanged: (v) async { e['done'] = v ?? false; await _save(); },
+      ))),
+      if (data['reminders']!.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Text('Reminder இல்லை')),
+      const Divider(),
+      const Text('Upcoming EMI Alerts', style: TextStyle(fontWeight: FontWeight.bold)),
+      ...data['emi']!.where((e) => e['paid'] != true && _days(e['due']) <= 10).map((e) => ListTile(
+        leading: const Icon(Icons.warning_amber, color: Colors.orange),
+        title: Text(e['name']),
+        subtitle: Text(_days(e['due']).toString() + ' days • ' + _date(e['due'])),
+        trailing: Text(_rs(e['amount'])),
+      )),
+    ],
+  );
 }
