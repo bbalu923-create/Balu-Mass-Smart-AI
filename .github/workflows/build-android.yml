@@ -30,7 +30,7 @@ jobs:
         shell: bash
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
-          sed -i 's#<application#<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.READ_CALL_LOG" />\n    <uses-permission android:name="android.permission.READ_CONTACTS" />\n    <uses-permission android:name="android.permission.READ_PHONE_STATE" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <application#' "$MANIFEST"
+          sed -i 's#<application#<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.WAKE_LOCK" />\n    <uses-permission android:name="android.permission.READ_CALL_LOG" />\n    <uses-permission android:name="android.permission.READ_CONTACTS" />\n    <uses-permission android:name="android.permission.READ_PHONE_STATE" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <application#' "$MANIFEST"
           sed -i 's#</application>#<service android:name=".BaluNotificationListener" android:label="Balu Mass Smart AI Alerts" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" android:exported="true"><intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter></service></application>#' "$MANIFEST"
           mkdir -p android/app/src/main/kotlin/com/balumass/balu_mass_smart_ai
           cat > android/app/src/main/kotlin/com/balumass/balu_mass_smart_ai/MainActivity.kt <<'EOF'
@@ -149,12 +149,15 @@ jobs:
           import android.net.Uri
           import android.os.Handler
           import android.os.Looper
+          import android.os.PowerManager
           import android.app.NotificationManager
           import android.content.Context
+          import android.content.ComponentName
           import android.os.Build
           import android.service.notification.NotificationListenerService
           import android.service.notification.StatusBarNotification
           import android.speech.tts.TextToSpeech
+          import android.speech.tts.UtteranceProgressListener
           import java.util.Locale
           import org.json.JSONArray
           import org.json.JSONObject
@@ -167,9 +170,12 @@ jobs:
               private val handler = Handler(Looper.getMainLooper())
               private val pendingMissed = mutableMapOf<String, Runnable>()
               private var callLogObserver: ContentObserver? = null
+              private var cpuWakeLock: PowerManager.WakeLock? = null
 
               override fun onCreate() {
                   super.onCreate()
+                  val power = getSystemService(Context.POWER_SERVICE) as PowerManager
+                  cpuWakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "BaluMassSmartAI:VoiceAlert")
                   createAlertChannel()
                   registerCallLogObserver()
                   speaker = TextToSpeech(applicationContext) { status ->
@@ -182,6 +188,20 @@ jobs:
                               ttsReady = fallback == TextToSpeech.LANG_AVAILABLE || fallback == TextToSpeech.LANG_COUNTRY_AVAILABLE
                           }
                           if (ttsReady) {
+                              speaker?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                                  override fun onStart(utteranceId: String?) {}
+                                  override fun onDone(utteranceId: String?) {
+                                      if (speaker?.isSpeaking != true) {
+                                          try { if (cpuWakeLock?.isHeld == true) cpuWakeLock?.release() } catch (_: Exception) { }
+                                      }
+                                  }
+                                  override fun onError(utteranceId: String?) {
+                                      try { if (cpuWakeLock?.isHeld == true) cpuWakeLock?.release() } catch (_: Exception) { }
+                                  }
+                                  override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                                      try { if (cpuWakeLock?.isHeld == true) cpuWakeLock?.release() } catch (_: Exception) { }
+                                  }
+                              })
                               val queued = pendingSpeech.toList()
                               pendingSpeech.clear()
                               queued.forEach { speakNow(it) }
@@ -231,6 +251,9 @@ jobs:
                       "soft_female" -> { engine.setPitch(1.18f); engine.setSpeechRate(0.92f) }
                       else -> { engine.setPitch(1.0f); engine.setSpeechRate(1.0f) }
                   }
+                  try {
+                      if (cpuWakeLock?.isHeld != true) cpuWakeLock?.acquire(60_000L)
+                  } catch (_: Exception) { }
                   engine.speak(message, TextToSpeech.QUEUE_ADD, null, "balu_" + System.currentTimeMillis())
               }
 
@@ -282,11 +305,19 @@ jobs:
                           val callDate = cursor.getLong(cursor.getColumnIndexOrThrow(CallLog.Calls.DATE))
                           val duration = cursor.getLong(cursor.getColumnIndexOrThrow(CallLog.Calls.DURATION))
                           prefs.edit().putLong("last_seen_id", id).apply()
-                          // Incoming answered, missed and rejected calls are all tracked after the call-log entry is written.
-                          val eligible = type == CallLog.Calls.INCOMING_TYPE || type == CallLog.Calls.MISSED_TYPE || type == 5
+                          val normalized = normalizeNumber(number)
+                          // An outgoing call to the missed caller completes the callback task immediately.
+                          if (type == CallLog.Calls.OUTGOING_TYPE && normalized.isNotBlank()) {
+                              val keys = pendingMissed.keys.filter { it.startsWith(normalized + "_") }
+                              keys.forEach { key -> pendingMissed.remove(key)?.let { handler.removeCallbacks(it) } }
+                              return
+                          }
+                          // Only genuinely unanswered/rejected incoming calls qualify. INCOMING_TYPE is answered and must never remind.
+                          val eligible = type == CallLog.Calls.MISSED_TYPE || type == CallLog.Calls.REJECTED_TYPE
+                          val callEndTime = callDate + duration * 1000L
                           if (eligible && number.isNotBlank() && callDate > 0L) {
                               val callerName = lookupContactName(number) ?: number
-                              scheduleMissedCallReminder(number, callerName, "Call ended. Callback check in 5 minutes.", callDate)
+                              scheduleMissedCallReminder(number, callerName, "Missed call. Callback check in 5 minutes.", callEndTime)
                           }
                       }
                   } catch (_: SecurityException) { }
@@ -296,8 +327,16 @@ jobs:
                   if (checkSelfPermission(android.Manifest.permission.READ_CONTACTS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return null
                   return try {
                       val uri = android.net.Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, android.net.Uri.encode(number))
-                      contentResolver.query(uri, arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME), null, null, null)?.use { cursor ->
-                          if (cursor.moveToFirst()) cursor.getString(cursor.getColumnIndexOrThrow(ContactsContract.PhoneLookup.DISPLAY_NAME))?.trim()?.takeIf { it.isNotEmpty() } else null
+                      var contactId: String? = null
+                      contentResolver.query(uri, arrayOf(ContactsContract.PhoneLookup.CONTACT_ID), null, null, null)?.use { cursor ->
+                          if (cursor.moveToFirst()) contactId = cursor.getString(cursor.getColumnIndexOrThrow(ContactsContract.PhoneLookup.CONTACT_ID))
+                      }
+                      if (contactId.isNullOrBlank()) return null
+                      // Read the primary saved contact name only; do not append company/organization metadata.
+                      contentResolver.query(ContactsContract.Contacts.CONTENT_URI,
+                          arrayOf(ContactsContract.Contacts.DISPLAY_NAME_PRIMARY),
+                          "${ContactsContract.Contacts._ID} = ?", arrayOf(contactId), null)?.use { cursor ->
+                          if (cursor.moveToFirst()) cursor.getString(cursor.getColumnIndexOrThrow(ContactsContract.Contacts.DISPLAY_NAME_PRIMARY))?.trim()?.takeIf { it.isNotEmpty() } else null
                       }
                   } catch (_: Exception) { null }
               }
@@ -320,7 +359,7 @@ jobs:
                               }
                           }
                           if (!calledBack) {
-                              val spoken = "Boss, $title அவர்களுடன் நடந்த அழைப்புக்குப் பிறகும் நீங்கள் திரும்ப கால் செய்யவில்லை. இப்போது கால் செய்ய வேண்டுமா?"
+                              val spoken = "Boss, $title அவர்களிடமிருந்து மிஸ்டு கால் வந்துள்ளது. திரும்ப கால் செய்ய வேண்டுமா?"
                               alertImmediately("Call Back Reminder", title, body, spoken)
                           }
                       } catch (_: SecurityException) { }
@@ -329,6 +368,11 @@ jobs:
                   pendingMissed[key] = task
                   val delay = (callDate + 5 * 60 * 1000L - System.currentTimeMillis()).coerceAtLeast(0L)
                   handler.postDelayed(task, delay)
+              }
+
+              override fun onListenerDisconnected() {
+                  super.onListenerDisconnected()
+                  try { requestRebind(ComponentName(this, BaluNotificationListener::class.java)) } catch (_: Exception) { }
               }
 
               override fun onNotificationPosted(sbn: StatusBarNotification) {
@@ -471,6 +515,7 @@ jobs:
                   pendingMissed.values.forEach { handler.removeCallbacks(it) }
                   pendingMissed.clear()
                   speaker?.stop()
+                  try { if (cpuWakeLock?.isHeld == true) cpuWakeLock?.release() } catch (_: Exception) { }
                   speaker?.shutdown()
                   speaker = null
                   super.onDestroy()
