@@ -1,4 +1,5 @@
 name: Build Balu Mass Smart AI APK
+# Triggered build includes the latest loan and EMI edit controls.
 
 on:
   workflow_dispatch:
