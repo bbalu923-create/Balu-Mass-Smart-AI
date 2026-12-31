@@ -484,6 +484,10 @@ class _MainPageState extends State<MainPage> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Row(children: [Icon(Icons.battery_charging_full, color: Colors.greenAccent), SizedBox(width: 9), Expanded(child: Text('Battery & Missed Call Settings', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)))]),
         const SizedBox(height: 8),
+        const Text('Battery Voice Alert வேலை செய்ய Notification Access ON இருக்க வேண்டும். கீழே உள்ள button மூலம் Android Settings திறக்கவும்.', style: TextStyle(fontSize: 11, color: Colors.amberAccent)),
+        const SizedBox(height: 6),
+        SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: _openAlertAccess, icon: const Icon(Icons.settings), label: const Text('Enable Notification Access'))),
+        const Divider(),
         _compactSwitch('Low Battery Voice Alert', 'Alert at $lowBatteryThreshold%', lowBatteryVoice, (v) => setState(() => lowBatteryVoice = v)),
         Text('Low battery threshold: $lowBatteryThreshold%', style: const TextStyle(color: Colors.white70)),
         Slider(min: 1, max: 100, divisions: 99, value: lowBatteryThreshold.toDouble(), label: '$lowBatteryThreshold%', onChanged: (v) => setState(() => lowBatteryThreshold = v.round())),
