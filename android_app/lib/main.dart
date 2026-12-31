@@ -58,7 +58,7 @@ class _MainPageState extends State<MainPage> {
   };
   final roster = TextEditingController();
   List<Map<String, dynamic>> nativeAlerts = [];
-  String whatsappMode = 'smart';
+  String whatsappMode = 'sender';
   bool urgentVoice = true;
   bool groupSummary = true;
   bool earphoneOnly = false;
@@ -84,7 +84,8 @@ class _MainPageState extends State<MainPage> {
         }
       } catch (_) {}
     }
-    whatsappMode = p.getString('balu_whatsapp_mode') ?? 'smart';
+    whatsappMode = p.getString('balu_whatsapp_mode') ?? 'sender';
+    if (whatsappMode == 'smart') whatsappMode = 'sender';
     urgentVoice = p.getBool('balu_urgent_voice') ?? true;
     groupSummary = p.getBool('balu_group_summary') ?? true;
     earphoneOnly = p.getBool('balu_earphone_only') ?? false;
@@ -449,14 +450,16 @@ class _MainPageState extends State<MainPage> {
           decoration: const InputDecoration(labelText: 'Voice Mode'),
           items: const [
             DropdownMenuItem(value: 'normal', child: Text('Normal – Voice வேண்டாம்')),
-            DropdownMenuItem(value: 'smart', child: Text('Personal Chat Voice – தனிப்பட்ட மெசேஜ் எல்லாம்')),
+            DropdownMenuItem(value: 'sender', child: Text('Sender Only – யார் அனுப்பினார்கள் மட்டும்')),
+            DropdownMenuItem(value: 'urgent', child: Text('Urgent Only – அவசரம் இருந்தால் முழு மெசேஜ்')),
+            DropdownMenuItem(value: 'smart', child: Text('Legacy Smart – Sender Only')),
             DropdownMenuItem(value: 'summary', child: Text('Summary – Group தகவல் மட்டும்')),
             DropdownMenuItem(value: 'full', child: Text('Full Voice – எல்லா மெசேஜ்களும்')),
           ],
-          onChanged: (v) => setState(() => whatsappMode = v ?? 'smart'),
+          onChanged: (v) => setState(() => whatsappMode = v ?? 'sender'),
         ),
         const SizedBox(height: 8),
-        SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Urgent Message Voice'), subtitle: const Text('அவசர வார்த்தைகள் இருந்தால் மட்டும் பேசும்'), value: urgentVoice, onChanged: (v) => setState(() => urgentVoice = v)),
+        SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Urgent Message Voice'), subtitle: const Text('ON: அவசர வார்த்தை இருந்தால் மட்டும் முழு மெசேஜ் வாசிக்கும்'), value: urgentVoice, onChanged: (v) => setState(() => urgentVoice = v)),
         SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Group Summary Voice'), subtitle: const Text('Group மெசேஜ்களுக்கு சுருக்கமான அறிவிப்பு'), value: groupSummary, onChanged: (v) => setState(() => groupSummary = v)),
         SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Earphone Only'), subtitle: const Text('Earphone இணைந்திருக்கும்போது மட்டுமே Voice'), value: earphoneOnly, onChanged: (v) => setState(() => earphoneOnly = v)),
         const SizedBox(height: 8),
