@@ -375,16 +375,25 @@ jobs:
                           if (percent < 0) return
                           val status = intent.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1)
                           val charging = status == android.os.BatteryManager.BATTERY_STATUS_CHARGING || status == android.os.BatteryManager.BATTERY_STATUS_FULL
+                          val settings = getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
+                          val lowEnabled = settings.getBoolean("flutter.balu_low_battery_voice", true)
+                          val lowThreshold = settings.getInt("flutter.balu_low_battery_threshold", 20).coerceIn(1, 100)
+                          val highEnabled = settings.getBoolean("flutter.balu_high_battery_voice", true)
+                          val highThreshold = settings.getInt("flutter.balu_high_battery_threshold", 90).coerceIn(1, 100)
                           val lowAlready = prefs.getBoolean("low_alerted", false)
                           val fullAlready = prefs.getBoolean("full_alerted", false)
-                          if (percent > 25 && lowAlready) prefs.edit().putBoolean("low_alerted", false).apply()
-                          if (percent < 85 && fullAlready) prefs.edit().putBoolean("full_alerted", false).apply()
-                          if (percent <= 20 && !charging && !lowAlready) {
+                          val previousLowThreshold = prefs.getInt("low_threshold", -1)
+                          val previousHighThreshold = prefs.getInt("high_threshold", -1)
+                          if (previousLowThreshold != lowThreshold) prefs.edit().putInt("low_threshold", lowThreshold).putBoolean("low_alerted", false).apply()
+                          if (previousHighThreshold != highThreshold) prefs.edit().putInt("high_threshold", highThreshold).putBoolean("full_alerted", false).apply()
+                          if (percent > (lowThreshold + 5).coerceAtMost(100) && lowAlready) prefs.edit().putBoolean("low_alerted", false).apply()
+                          if (percent < (highThreshold - 5).coerceAtLeast(0) && fullAlready) prefs.edit().putBoolean("full_alerted", false).apply()
+                          if (lowEnabled && percent <= lowThreshold && !charging && !prefs.getBoolean("low_alerted", false)) {
                               prefs.edit().putBoolean("low_alerted", true).apply()
-                              speakNow("Boss, பேட்டரி குறைவாக உள்ளது. சார்ஜ் பண்ணுங்க.")
-                          } else if (percent >= 90 && charging && !fullAlready) {
+                              alertImmediately("Battery", "Low battery", "Battery is at $percent%", "Boss, பேட்டரி குறைவாக உள்ளது. $percent சதவீதம். சார்ஜ் பண்ணுங்க.")
+                          } else if (highEnabled && percent >= highThreshold && charging && !prefs.getBoolean("full_alerted", false)) {
                               prefs.edit().putBoolean("full_alerted", true).apply()
-                              speakNow("Boss, பேட்டரி 90 சதவீதம். பேட்டரி ஃபுல் சார்ஜ் ஆகிவிட்டது.")
+                              alertImmediately("Battery", "Battery level", "Battery is at $percent%", "Boss, பேட்டரி $percent சதவீதம் ஆகிவிட்டது.")
                           }
                       }
                   }
@@ -462,7 +471,9 @@ jobs:
                       android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
                   )
                   val alarm = getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
-                  val triggerAt = callDate + 5 * 60 * 1000L
+                  val callSettings = getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
+                  val delayMinutes = callSettings.getInt("flutter.balu_missed_call_delay", 5).let { if (it == 1 || it == 5 || it == 10) it else 5 }
+                  val triggerAt = callDate + delayMinutes * 60 * 1000L
                   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarm.canScheduleExactAlarms()) { alarm.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, triggerAt.coerceAtLeast(System.currentTimeMillis()), pending) } else { alarm.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, triggerAt.coerceAtLeast(System.currentTimeMillis()), pending) }
                   } else {
