@@ -570,9 +570,11 @@ jobs:
                   val isGroupConversation = extras.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION, false)
                   // Prefer the newest individual WhatsApp message from MessagingStyle.
                   // Notification.EXTRA_TEXT / BIG_TEXT may contain a bundled preview of older messages.
-                  val messagingStyle = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N)
-                      Notification.MessagingStyle.extractMessagingStyleFromNotification(sbn.notification) else null
-                  val newestMessage = messagingStyle?.messages?.lastOrNull()?.text?.toString()?.trim().orEmpty()
+                  // Read the newest individual message bundle when WhatsApp provides it.
+                  // Fall back to the normal notification text on older/other notification formats.
+                  val messageBundles = extras.getParcelableArray("android.messages")
+                  val newestBundle = messageBundles?.lastOrNull() as? android.os.Bundle
+                  val newestMessage = newestBundle?.getCharSequence("text")?.toString()?.trim().orEmpty()
                   val rawBody = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
                   val body = newestMessage.ifBlank { rawBody }
                   if (title.isBlank() && body.isBlank()) return
