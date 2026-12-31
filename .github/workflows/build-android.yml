@@ -140,7 +140,6 @@ jobs:
           EOF
           cat > android/app/src/main/kotlin/com/balumass/balu_mass_smart_ai/MissedCallReminderReceiver.kt <<'EOF'
           package com.balumass.balu_mass_smart_ai
-
           import android.content.BroadcastReceiver
           import android.content.Context
           import android.content.Intent
@@ -153,7 +152,8 @@ jobs:
           import android.speech.tts.TextToSpeech
           import android.speech.tts.UtteranceProgressListener
           import java.util.Locale
-
+          import java.util.concurrent.CountDownLatch
+          import java.util.concurrent.TimeUnit
           class MissedCallReminderReceiver : BroadcastReceiver() {
               override fun onReceive(context: Context, intent: Intent) {
                   val number = intent.getStringExtra("number").orEmpty()
@@ -164,60 +164,58 @@ jobs:
                   if (normalized.isBlank()) return
                   val pendingResult = goAsync()
                   Thread {
-                      var calledBack = false
+                      var lock: PowerManager.WakeLock? = null
+                      var tts: TextToSpeech? = null
                       try {
+                          var calledBack = false
                           val projection = arrayOf(CallLog.Calls.NUMBER, CallLog.Calls.TYPE, CallLog.Calls.DATE)
-                          context.contentResolver.query(
-                              CallLog.Calls.CONTENT_URI, projection,
+                          context.contentResolver.query(CallLog.Calls.CONTENT_URI, projection,
                               "${CallLog.Calls.DATE} > ? AND ${CallLog.Calls.TYPE} = ?",
                               arrayOf(callDate.toString(), CallLog.Calls.OUTGOING_TYPE.toString()),
-                              "${CallLog.Calls.DATE} DESC"
-                          )?.use { cursor ->
+                              "${CallLog.Calls.DATE} DESC")?.use { cursor ->
                               while (cursor.moveToNext()) {
                                   val logged = (cursor.getString(cursor.getColumnIndexOrThrow(CallLog.Calls.NUMBER)) ?: "").filter { it.isDigit() }.takeLast(10)
                                   if (logged == normalized) { calledBack = true; break }
                               }
                           }
-                      } catch (_: Exception) { }
-                      if (!calledBack) {
-                          val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                          val channelId = "balu_instant_alerts"
-                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                              manager.createNotificationChannel(NotificationChannel(channelId, "Balu instant WhatsApp and call alerts", NotificationManager.IMPORTANCE_HIGH))
-                          }
-                          val notification = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(context, channelId) else Notification.Builder(context)
-                          notification.setSmallIcon(android.R.drawable.ic_dialog_info)
-                              .setContentTitle("Call Back Reminder • $title")
-                              .setContentText(body)
-                              .setAutoCancel(true)
-                          manager.notify((System.currentTimeMillis() % Int.MAX_VALUE).toInt(), notification.build())
-                          val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
-                          val lock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "BaluMassSmartAI:MissedCallVoice")
-                          try { lock.acquire(45_000L) } catch (_: Exception) { }
-                          var tts: TextToSpeech? = null
-                          tts = TextToSpeech(context.applicationContext) { status ->
-                              if (status == TextToSpeech.SUCCESS) {
+                          if (!calledBack) {
+                              val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                              val channelId = "balu_instant_alerts"
+                              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) manager.createNotificationChannel(NotificationChannel(channelId, "Balu instant WhatsApp and call alerts", NotificationManager.IMPORTANCE_HIGH))
+                              val notification = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(context, channelId) else Notification.Builder(context)
+                              notification.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("Call Back Reminder • $title").setContentText(body).setAutoCancel(true)
+                              manager.notify((System.currentTimeMillis() % Int.MAX_VALUE).toInt(), notification.build())
+                              val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+                              lock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "BaluMassSmartAI:MissedCallVoice")
+                              lock?.acquire(60_000L)
+                              val completed = CountDownLatch(1)
+                              tts = TextToSpeech(context.applicationContext) { status ->
                                   val engine = tts
-                                  engine?.setLanguage(Locale("ta", "IN"))
-                                  val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
-                                  when (prefs.getString("flutter.balu_voice_style", "friendly_male")) {
-                                      "deep_male" -> { engine?.setPitch(0.82f); engine?.setSpeechRate(0.92f) }
-                                      "soft_female" -> { engine?.setPitch(1.18f); engine?.setSpeechRate(0.92f) }
-                                      else -> { engine?.setPitch(1.0f); engine?.setSpeechRate(1.0f) }
-                                  }
-                                  engine?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                                      override fun onStart(utteranceId: String?) {}
-                                      override fun onDone(utteranceId: String?) { try { if (lock.isHeld) lock.release() } catch (_: Exception) {}; engine?.shutdown() }
-                                      override fun onError(utteranceId: String?) { try { if (lock.isHeld) lock.release() } catch (_: Exception) {}; engine?.shutdown() }
-                                  })
-                                  val cleanName = title.replace(Regex("[\\p{So}\\p{Sk}•·|]+"), " ").replace(Regex("\\s+"), " ").trim().ifBlank { "ஒருவர்" }
-                                  engine?.speak("Boss, $cleanName அவர்களிடமிருந்து மிஸ்டு கால் வந்துள்ளது. திரும்ப கால் செய்ய வேண்டுமா?", TextToSpeech.QUEUE_FLUSH, null, "balu_missed_call_alarm")
-                              } else {
-                                  try { if (lock.isHeld) lock.release() } catch (_: Exception) { }
+                                  if (status == TextToSpeech.SUCCESS && engine != null) {
+                                      engine.setLanguage(Locale("ta", "IN"))
+                                      val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+                                      when (prefs.getString("flutter.balu_voice_style", "friendly_male")) {
+                                          "deep_male" -> { engine.setPitch(0.82f); engine.setSpeechRate(0.92f) }
+                                          "soft_female" -> { engine.setPitch(1.18f); engine.setSpeechRate(0.92f) }
+                                          else -> { engine.setPitch(1.0f); engine.setSpeechRate(1.0f) }
+                                      }
+                                      engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                                          override fun onStart(utteranceId: String?) {}
+                                          override fun onDone(utteranceId: String?) { completed.countDown() }
+                                          override fun onError(utteranceId: String?) { completed.countDown() }
+                                      })
+                                      val cleanName = title.replace(Regex("[\\p{So}\\p{Sk}•·|]+"), " ").replace(Regex("\\s+"), " ").trim().ifBlank { "ஒருவர்" }
+                                      engine.speak("Boss, $cleanName அவர்களிடமிருந்து மிஸ்டு கால் வந்துள்ளது. திரும்ப கால் செய்ய வேண்டுமா?", TextToSpeech.QUEUE_FLUSH, null, "balu_missed_call_alarm")
+                                  } else completed.countDown()
                               }
+                              completed.await(35, TimeUnit.SECONDS)
                           }
+                      } catch (_: Exception) {
+                      } finally {
+                          try { tts?.stop(); tts?.shutdown() } catch (_: Exception) { }
+                          try { if (lock?.isHeld == true) lock?.release() } catch (_: Exception) { }
+                          pendingResult.finish()
                       }
-                      pendingResult.finish()
                   }.start()
               }
           }
@@ -435,7 +433,7 @@ jobs:
                   val alarm = getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
                   val triggerAt = callDate + 5 * 60 * 1000L
                   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                      alarm.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, triggerAt.coerceAtLeast(System.currentTimeMillis()), pending)
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarm.canScheduleExactAlarms()) { alarm.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, triggerAt.coerceAtLeast(System.currentTimeMillis()), pending) } else { alarm.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, triggerAt.coerceAtLeast(System.currentTimeMillis()), pending) }
                   } else {
                       alarm.set(android.app.AlarmManager.RTC_WAKEUP, triggerAt.coerceAtLeast(System.currentTimeMillis()), pending)
                   }
