@@ -344,23 +344,24 @@ jobs:
                   engine.speak(message, TextToSpeech.QUEUE_ADD, null, "balu_" + System.currentTimeMillis())
               }
 
-              private fun alertImmediately(kind: String, title: String, body: String, spoken: String, speak: Boolean = true) {
-                  val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                  val notification = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                      Notification.Builder(this, channelId)
-                  } else {
-                      @Suppress("DEPRECATION")
-                      Notification.Builder(this)
+              private fun alertImmediately(kind: String, title: String, body: String, spoken: String, speak: Boolean = true, notify: Boolean = true) {
+                  if (notify) {
+                      val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                      val notification = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                          Notification.Builder(this, channelId)
+                      } else {
+                          @Suppress("DEPRECATION")
+                          Notification.Builder(this)
+                      }
+                      notification.setSmallIcon(android.R.drawable.ic_dialog_info)
+                          .setContentTitle(if (title.isBlank()) kind else "$kind • $title")
+                          .setContentText(body.ifBlank { "புதிய அறிவிப்பு வந்துள்ளது" })
+                          .setStyle(Notification.BigTextStyle().bigText(body.ifBlank { spoken }))
+                          .setAutoCancel(true)
+                          .setCategory(Notification.CATEGORY_MESSAGE)
+                          .setPriority(Notification.PRIORITY_MAX)
+                      manager.notify((System.currentTimeMillis() % Int.MAX_VALUE).toInt(), notification.build())
                   }
-                  notification.setSmallIcon(android.R.drawable.ic_dialog_info)
-                      .setContentTitle(if (title.isBlank()) kind else "$kind • $title")
-                      .setContentText(body.ifBlank { "புதிய அறிவிப்பு வந்துள்ளது" })
-                      .setStyle(Notification.BigTextStyle().bigText(body.ifBlank { spoken }))
-                      .setAutoCancel(true)
-                      .setCategory(Notification.CATEGORY_MESSAGE)
-                      .setPriority(Notification.PRIORITY_MAX)
-                  manager.notify((System.currentTimeMillis() % Int.MAX_VALUE).toInt(), notification.build())
-                  // Queue only when Smart Control decides that this message deserves speech.
                   if (speak) speakNow(spoken)
               }
 
@@ -391,10 +392,10 @@ jobs:
                           if (percent < (highThreshold - 5).coerceAtLeast(0) && fullAlready) prefs.edit().putBoolean("full_alerted", false).apply()
                           if (lowEnabled && percent <= lowThreshold && !charging && !prefs.getBoolean("low_alerted", false)) {
                               prefs.edit().putBoolean("low_alerted", true).apply()
-                              alertImmediately("Battery", "Low battery", "Battery is at $percent%", "Boss, பேட்டரி குறைவாக உள்ளது. $percent சதவீதம். சார்ஜ் பண்ணுங்க.")
+                              alertImmediately("Battery", "Low battery", "Battery is at $percent%", "Boss, பேட்டரி குறைவாக உள்ளது. $percent சதவீதம். சார்ஜ் பண்ணுங்க.", true, false)
                           } else if (highEnabled && percent >= highThreshold && charging && !prefs.getBoolean("full_alerted", false)) {
                               prefs.edit().putBoolean("full_alerted", true).apply()
-                              alertImmediately("Battery", "Battery level", "Battery is at $percent%", "Boss, பேட்டரி $percent சதவீதம் ஆகிவிட்டது.")
+                              alertImmediately("Battery", "Battery level", "Battery is at $percent%", "Boss, பேட்டரி $percent சதவீதம் ஆகிவிட்டது.", true, false)
                           }
                       }
                   }
