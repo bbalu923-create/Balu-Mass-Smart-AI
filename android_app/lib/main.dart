@@ -390,24 +390,88 @@ class _MainPageState extends State<MainPage> {
     );
   }
 
+  Widget _model2Tile(String title, String subtitle, IconData icon, int destination, Color accent) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(17),
+      onTap: () => setState(() => tab = destination),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 88),
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 10),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(17),
+          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xCC542078), Color(0xDD21103E)]),
+          border: Border.all(color: const Color(0xFFCB7BFF).withOpacity(.65)),
+          boxShadow: [BoxShadow(color: accent.withOpacity(.13), blurRadius: 10)],
+        ),
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Icon(icon, color: accent, size: 25),
+          const SizedBox(height: 5),
+          Text(title, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 11.5)),
+          Text(subtitle, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFE8D5F4), fontSize: 9)),
+        ]),
+      ),
+    );
+  }
+
   Widget _home() {
     final now = _now;
     final dateText = now.day.toString().padLeft(2,'0')+'/'+now.month.toString().padLeft(2,'0')+'/'+now.year.toString();
-    final timeText = now.hour.toString().padLeft(2,'0')+':'+now.minute.toString().padLeft(2,'0')+':'+now.second.toString().padLeft(2,'0');
+    final timeText = now.hour.toString().padLeft(2,'0')+':'+now.minute.toString().padLeft(2,'0')+':'+now.second.toString();
     final pendingEmi = data['emi']!.where((e)=>e['paid']!=true).toList()..sort((a,b)=>(DateTime.tryParse(a['due']??'')??DateTime(2100)).compareTo(DateTime.tryParse(b['due']??'')??DateTime(2100)));
     final pendingReminders = data['reminders']!.where((e)=>e['done']!=true).toList()..sort((a,b)=>(DateTime.tryParse(a['date']??'')??DateTime(2100)).compareTo(DateTime.tryParse(b['date']??'')??DateTime(2100)));
-    return Stack(fit:StackFit.expand,children:[Image.asset('assets/chennai_metro_bg.jpg',fit:BoxFit.cover),Container(decoration:const BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xCC061C2B),Color(0xAA101B36),Color(0xDD251044)]))),ListView(padding:const EdgeInsets.fromLTRB(15,12,15,24),children:[
-      Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(borderRadius:BorderRadius.circular(25),gradient:const LinearGradient(colors:[Color(0xCC123B55),Color(0xCC24113F)]),border:Border.all(color:Colors.white24),boxShadow:[BoxShadow(color:Colors.cyan.withOpacity(.14),blurRadius:22)]),child:Row(children:[
-        InkWell(onTap:_chooseProfile,borderRadius:BorderRadius.circular(40),child:Container(width:66,height:66,decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:const Color(0xFF72E7FF),width:2),color:const Color(0xFF243C58)),child:ClipOval(child:_profilePath!=null&&File(_profilePath!).existsSync()?Image.file(File(_profilePath!),fit:BoxFit.cover):const Icon(Icons.add_a_photo_rounded,color:Colors.white,size:28)))),
-        const SizedBox(width:12),const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('BALU SMART AI',style:TextStyle(fontSize:21,fontWeight:FontWeight.w900,color:Colors.white)),Text('Personal & Office Assistant',style:TextStyle(fontSize:11,color:Color(0xFFD9F5FF))),Text('Profile photo • Tap image to change',style:TextStyle(fontSize:9,color:Color(0xFF9FC8D8)))])),const Icon(Icons.train_rounded,color:Color(0xFF7DEBFF),size:32)])),
-      const SizedBox(height:12),
-      Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(borderRadius:BorderRadius.circular(20),color:const Color(0x883B315F),border:Border.all(color:Colors.white24)),child:Row(children:[const Icon(Icons.wb_sunny_rounded,color:Color(0xFFFFD36A),size:27),const SizedBox(width:10),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('வணக்கம் Boss!',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900,color:Colors.white)),Text(dateText,style:const TextStyle(color:Colors.white70,fontSize:12))])),Text(timeText,style:const TextStyle(fontSize:20,fontWeight:FontWeight.w900,color:Color(0xFF9CF2FF)))])),
-      const SizedBox(height:14),Row(children:[Expanded(child:_stat('Upcoming EMI',pendingEmi.isEmpty?'None':pendingEmi.first['name'],Icons.event_note_rounded)),const SizedBox(width:8),Expanded(child:_stat('Next Reminder',pendingReminders.isEmpty?'None':pendingReminders.first['title'],Icons.notifications_active_rounded))]),
-      const SizedBox(height:12),GridView.count(crossAxisCount:3,shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),mainAxisSpacing:10,crossAxisSpacing:10,childAspectRatio:.96,children:[
-        _featureTile('Money Manager','Loans & balance',Icons.savings_rounded,1),_featureTile('EMI & Bills','Due dates',Icons.event_note_rounded,2,accent:const Color(0xFFFF80D5)),_featureTile('Reports','Monthly overview',Icons.bar_chart_rounded,1,accent:const Color(0xFF73E5FF)),_featureTile('WhatsApp Alert','Voice settings',Icons.chat_rounded,4,accent:const Color(0xFF62F5A7)),_featureTile('Missed Call','Call alerts',Icons.phone_missed_rounded,4,accent:const Color(0xFFFF83A6)),_featureTile('Reminders',pendingReminders.length.toString()+' active',Icons.notifications_active_rounded,4)]),
-      const SizedBox(height:12),Container(padding:const EdgeInsets.all(15),decoration:BoxDecoration(borderRadius:BorderRadius.circular(20),gradient:const LinearGradient(colors:[Color(0xAA153E56),Color(0xAA30164A)]),border:Border.all(color:Colors.white24)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text("TODAY'S SUMMARY",style:TextStyle(fontWeight:FontWeight.w900,color:Color(0xFF9CF2FF),letterSpacing:.7)),const SizedBox(height:10),Row(children:[Expanded(child:_summaryValue('Money records',data['money']!.length.toString(),Icons.account_balance_wallet_rounded)),Expanded(child:_summaryValue('EMI pending',pendingEmi.length.toString(),Icons.event_busy_rounded)),Expanded(child:_summaryValue('Reminders',pendingReminders.length.toString(),Icons.notifications_active_rounded))])])),
-      const SizedBox(height:10),Container(padding:const EdgeInsets.all(13),decoration:BoxDecoration(borderRadius:BorderRadius.circular(17),color:const Color(0x8830214B),border:Border.all(color:Colors.white24)),child:Row(children:[const Icon(Icons.shield_moon_rounded,color:Color(0xFF65F0A5)),const SizedBox(width:9),const Expanded(child:Text('Smart Alerts & Voice Controls',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w700,fontSize:12))),TextButton(onPressed:()=>setState(()=>tab=4),child:const Text('OPEN'))]))
-    ]),]);
+    final emi = pendingEmi.isEmpty ? null : pendingEmi.first;
+    final reminder = pendingReminders.isEmpty ? null : pendingReminders.first;
+    return Stack(fit:StackFit.expand,children:[
+      Image.asset('assets/chennai_metro_bg.jpg',fit:BoxFit.cover),
+      Container(decoration:const BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xC9080824),Color(0x99130A35),Color(0xE51B073D)]))),
+      ListView(padding:const EdgeInsets.fromLTRB(13,8,13,20),children:[
+        Row(children:[
+          const Icon(Icons.menu_rounded,color:Colors.white,size:25),
+          const SizedBox(width:12),
+          const Text('👑',style:TextStyle(fontSize:23)),
+          const SizedBox(width:6),
+          const Expanded(child:Text('Balu Mass Smart AI',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900,color:Colors.white))),
+          IconButton(onPressed:()=>setState(()=>tab=4),icon:const Icon(Icons.notifications,color:Color(0xFFFFD45C),size:27)),
+        ]),
+        const SizedBox(height:5),
+        Row(children:[
+          InkWell(onTap:_chooseProfile,borderRadius:BorderRadius.circular(40),child:Container(width:62,height:62,decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:const Color(0xFFFFD76B),width:2.5),color:const Color(0xFF302052)),child:ClipOval(child:_profilePath!=null&&File(_profilePath!).existsSync()?Image.file(File(_profilePath!),fit:BoxFit.cover):const Icon(Icons.add_a_photo_rounded,color:Colors.white,size:25)))),
+          const SizedBox(width:12),
+          const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text('வணக்கம் Boss!',style:TextStyle(fontSize:20,fontWeight:FontWeight.w900,color:Colors.white)),
+            Text('Smart AI Assistant',style:TextStyle(fontSize:12,color:Color(0xFFE9DDF5))),
+          ])),
+        ]),
+        const SizedBox(height:150),
+        Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:11),decoration:BoxDecoration(borderRadius:BorderRadius.circular(18),gradient:const LinearGradient(colors:[Color(0xCC542078),Color(0xDD241044)]),border:Border.all(color:const Color(0xFFD58BFF),width:1.2),boxShadow:[BoxShadow(color:const Color(0xFFB84BFF).withOpacity(.2),blurRadius:13)]),child:Row(children:[
+          const Icon(Icons.calendar_month_rounded,color:Color(0xFF83E9FF),size:25),
+          const SizedBox(width:8),
+          Expanded(child:Text(dateText,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w700,fontSize:11))),
+          Container(width:1,height:34,color:Colors.white38),
+          const SizedBox(width:9),
+          Text(timeText,style:const TextStyle(color:Colors.white,fontSize:19,fontWeight:FontWeight.w900)),
+          const SizedBox(width:10),
+          const Icon(Icons.cloud_outlined,color:Color(0xFFFFD45C),size:23),
+          const SizedBox(width:4),
+          const Text('Chennai',style:TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w700)),
+        ])),
+        const SizedBox(height:10),
+        Row(children:[
+          Expanded(child:InkWell(onTap:()=>setState(()=>tab=2),borderRadius:BorderRadius.circular(17),child:Container(height:78,padding:const EdgeInsets.all(10),decoration:BoxDecoration(borderRadius:BorderRadius.circular(17),color:const Color(0xCC39165C),border:Border.all(color:Colors.white30)),child:Row(children:[const Icon(Icons.savings_rounded,color:Color(0xFFFFD43B),size:25),const SizedBox(width:7),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisAlignment:MainAxisAlignment.center,children:[const Text('Upcoming EMI',style:TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w800)),Text(emi==null?'No pending EMI':_rs(emi['amount']),style:const TextStyle(color:Color(0xFFFFDF62),fontSize:13,fontWeight:FontWeight.w900)),Text(emi==null?'':_date(emi['due']),style:const TextStyle(color:Colors.white70,fontSize:9))]))])))),
+          const SizedBox(width:8),
+          Expanded(child:InkWell(onTap:()=>setState(()=>tab=4),borderRadius:BorderRadius.circular(17),child:Container(height:78,padding:const EdgeInsets.all(10),decoration:BoxDecoration(borderRadius:BorderRadius.circular(17),color:const Color(0xCC39165C),border:Border.all(color:Colors.white30)),child:Row(children:[const Icon(Icons.notifications_active_rounded,color:Color(0xFFFF9DCD),size:25),const SizedBox(width:7),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisAlignment:MainAxisAlignment.center,children:[const Text('Next Reminder',style:TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w800)),Text(reminder==null?'No reminder':reminder['title'],maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Color(0xFFFFDF62),fontSize:11,fontWeight:FontWeight.w900)),Text(reminder==null?'':TimeOfDay.fromDateTime(DateTime.tryParse(reminder['date']??'')??now).format(context),style:const TextStyle(color:Colors.white70,fontSize:9))]))])))),
+        ]),
+        const SizedBox(height:10),
+        GridView.count(crossAxisCount:3,shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),mainAxisSpacing:8,crossAxisSpacing:8,childAspectRatio:1.25,children:[
+          _model2Tile('Money','Manager',Icons.account_balance_wallet_rounded,1,const Color(0xFFFFD43B)),
+          _model2Tile('EMI & Bills','Due dates',Icons.event_note_rounded,2,const Color(0xFFFF80D5)),
+          _model2Tile('Reports','Overview',Icons.bar_chart_rounded,1,const Color(0xFF73E5FF)),
+          _model2Tile('Settings','Preferences',Icons.settings_rounded,4,const Color(0xFF7DEBFF)),
+          _model2Tile('Alerts','WhatsApp & Calls',Icons.notifications_active_rounded,4,const Color(0xFFFFB65C)),
+          _model2Tile('More','Office & Roster',Icons.apps_rounded,3,const Color(0xFFB7A0FF)),
+        ]),
+      ]),
+    ]);
   }
 
   Widget _summaryValue(String label, String value, IconData icon) => Padding(
