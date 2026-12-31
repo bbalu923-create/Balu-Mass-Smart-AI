@@ -176,11 +176,13 @@ class _MainPageState extends State<MainPage> {
   Future<void> _addReminder() async {
     final title=TextEditingController(), detail=TextEditingController();
     DateTime when=DateTime.now().add(const Duration(days:1));
+    TimeOfDay at=TimeOfDay.now();
     await showDialog(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,refresh)=>AlertDialog(title:const Text('புதிய Reminder'),content:Column(mainAxisSize:MainAxisSize.min,children:[
       TextField(controller:title,decoration:const InputDecoration(labelText:'Reminder')),
       TextField(controller:detail,decoration:const InputDecoration(labelText:'விவரம்')),
-      ListTile(title:Text(_date(when.toIso8601String())),trailing:const Icon(Icons.calendar_month),onTap:()async{final d=await _pick(when);if(d!=null)refresh(()=>when=d);}),
-    ]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),FilledButton(onPressed:()async{if(title.text.trim().isEmpty)return;data['reminders']!.add({'title':title.text.trim(),'detail':detail.text,'date':when.toIso8601String(),'done':false});await _save();if(ctx.mounted)Navigator.pop(ctx);},child:const Text('Save'))])));
+      ListTile(title:Text('Date: '+_date(when.toIso8601String())),trailing:const Icon(Icons.calendar_month),onTap:()async{final d=await _pick(when);if(d!=null)refresh(()=>when=d);}),
+      ListTile(title:Text('Time: '+at.format(ctx)),trailing:const Icon(Icons.access_time),onTap:()async{final t=await showTimePicker(context:ctx,initialTime:at);if(t!=null)refresh(()=>at=t);}),
+    ]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),FilledButton(onPressed:()async{if(title.text.trim().isEmpty)return;final scheduled=DateTime(when.year,when.month,when.day,at.hour,at.minute);data['reminders']!.add({'title':title.text.trim(),'detail':detail.text,'date':scheduled.toIso8601String(),'done':false});await _save();if(ctx.mounted)Navigator.pop(ctx);},child:const Text('Save'))])));
   }
 
   Future<void> _openAlertAccess() async {
@@ -545,7 +547,7 @@ class _MainPageState extends State<MainPage> {
       const Text('Notification Access ON செய்தால் WhatsApp notification preview-ஐ ஆப் கண்டறியும். Smart Mode-ல் urgent அல்லது priority message இருந்தால் மட்டுமே Voice Alert வரும்.'),
       const SizedBox(height: 12),
       SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: _openAlertAccess, icon: const Icon(Icons.settings), label: const Text('Enable Notification Access'))),
-      OutlinedButton.icon(onPressed: _refreshNativeAlerts, icon: const Icon(Icons.refresh), label: const Text('Refresh Alert History')),
+      
       const SizedBox(height: 8),
       FilledButton.icon(onPressed: _listenWhatsAppReply, icon: const Icon(Icons.mic), label: const Text('Pending Message-ஐ கேட்க Mic அழுத்தவும்')),
       const Text('Voice reply manual-ஆக மட்டுமே தொடங்கும். பின்னணியில் microphone எப்போதும் கேட்காது.', style: TextStyle(fontSize: 12, color: Colors.white70)),
@@ -554,7 +556,7 @@ class _MainPageState extends State<MainPage> {
       ...nativeAlerts.take(20).map((e) => ListTile(dense: true, leading: Icon(e['type'] == 'WhatsApp' ? Icons.chat : Icons.call_missed, color: Colors.cyan), title: Text((e['type'] ?? 'Alert').toString() + ': ' + (e['title'] ?? '').toString()), subtitle: Text((e['body'] ?? '').toString(), maxLines: 2, overflow: TextOverflow.ellipsis))),
     ]))),
     FilledButton.icon(onPressed:_addReminder,icon:const Icon(Icons.add_alarm),label:const Text('Add Reminder')),
-    ...data['reminders']!.map((e)=>Card(child:CheckboxListTile(value:e['done']==true,title:Text(e['title']),subtitle:Text(_date(e['date'])+' • '+(e['detail']??'')),onChanged:(v)async{e['done']=v??false;await _save();}))),
+    ...data['reminders']!.map((e)=>Card(child:CheckboxListTile(value:e['done']==true,title:Text(e['title']),subtitle:Text(_date(e['date'])+' • '+(DateTime.tryParse(e['date'] ?? '') == null ? '' : TimeOfDay.fromDateTime(DateTime.parse(e['date'])).format(context))+' • '+(e['detail']??'')),onChanged:(v)async{e['done']=v??false;await _save();}))),
     if(data['reminders']!.isEmpty)const Padding(padding:EdgeInsets.all(20),child:Text('Reminder இல்லை')),
     const Divider(),const Text('Upcoming EMI Alerts',style:TextStyle(fontWeight:FontWeight.bold)),
     ...data['emi']!.where((e)=>e['paid']!=true && _days(e['due'])<=10).map((e)=>ListTile(leading:const Icon(Icons.warning_amber,color:Colors.orange),title:Text(e['name']),subtitle:Text(_days(e['due']).toString()+' days • '+_date(e['due'])),trailing:Text(_rs(e['amount'])))),
