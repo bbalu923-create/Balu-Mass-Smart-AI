@@ -496,7 +496,7 @@ jobs:
                       .replace(Regex("\\s+"), " ").trim()
                   val fingerprint = (pkg + "|" + stableText).hashCode().toString()
                   val now = System.currentTimeMillis()
-                  val dedupeWindow = if (isWhatsAppPackage) 24 * 60 * 60_000L else 60_000L
+                  val dedupeWindow = if (isWhatsAppPackage) 2 * 60_000L else 60_000L
                   val seenAt = dedupePrefs.getLong("seen_" + fingerprint, 0L)
                   if (seenAt > 0L && now - seenAt < dedupeWindow) return
                   dedupePrefs.edit().putLong("seen_" + fingerprint, now).apply()
