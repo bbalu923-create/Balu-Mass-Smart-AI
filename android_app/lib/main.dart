@@ -2,6 +2,9 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'dart:async';
+import 'dart:io';
+import 'package:image_picker/image_picker.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -53,6 +56,10 @@ class MainPage extends StatefulWidget {
 class _MainPageState extends State<MainPage> {
   int tab = 0;
   bool loading = true;
+  Timer? _clock;
+  DateTime _now = DateTime.now();
+  String? _profilePath;
+  final ImagePicker _picker = ImagePicker();
   final Map<String, List<Map<String, dynamic>>> data = {
     'money': [], 'emi': [], 'office': [], 'reminders': [], 'repayments': []
   };
@@ -74,9 +81,17 @@ class _MainPageState extends State<MainPage> {
   static const MethodChannel _alertChannel = MethodChannel('com.balumass.smart/alerts');
 
   @override
-  void initState() { super.initState(); _load(); }
+  void initState() { super.initState(); _clock = Timer.periodic(const Duration(seconds: 1), (_) { if (mounted) setState(() => _now = DateTime.now()); }); _load(); }
   @override
-  void dispose() { roster.dispose(); priorityContacts.dispose(); urgentWords.dispose(); super.dispose(); }
+  void dispose() { _clock?.cancel(); roster.dispose(); priorityContacts.dispose(); urgentWords.dispose(); super.dispose(); }
+
+  Future<void> _chooseProfile() async {
+    final image = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 85, maxWidth: 900);
+    if (image == null) return;
+    final p = await SharedPreferences.getInstance();
+    await p.setString('balu_profile_photo', image.path);
+    if (mounted) setState(() => _profilePath = image.path);
+  }
 
   Future<void> _load() async {
     final p = await SharedPreferences.getInstance();
@@ -90,6 +105,7 @@ class _MainPageState extends State<MainPage> {
         }
       } catch (_) {}
     }
+    _profilePath = p.getString('balu_profile_photo');
     whatsappMode = p.getString('balu_whatsapp_mode') ?? 'sender';
     if (whatsappMode == 'smart') whatsappMode = 'sender';
     urgentVoice = p.getBool('balu_urgent_voice') ?? true;
@@ -315,86 +331,23 @@ class _MainPageState extends State<MainPage> {
   }
 
   Widget _home() {
-    final now = DateTime.now();
-    final dateText = now.day.toString().padLeft(2, '0') + '/' + now.month.toString().padLeft(2, '0') + '/' + now.year.toString();
-    final pendingEmi = data['emi']!.where((e) => e['paid'] != true).length;
-    final pendingReminders = data['reminders']!.where((e) => e['done'] != true).length;
-    return Container(
-      decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF3B0B52), Color(0xFF180A35), Color(0xFF4A124B), Color(0xFF16082D)], stops: [0, .38, .72, 1])),
-      child: ListView(padding: const EdgeInsets.fromLTRB(15, 12, 15, 24), children: [
-        Container(
-          padding: const EdgeInsets.fromLTRB(16, 17, 16, 16),
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(25), gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF8B2C45), Color(0xFF57146C), Color(0xFF251044)]), border: Border.all(color: const Color(0xFFFFA64D), width: 1.2), boxShadow: [BoxShadow(color: const Color(0xFFFF6B35).withOpacity(.2), blurRadius: 20)]),
-          child: Row(children: [
-            Container(width: 68, height: 68, decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFF2B104D), border: Border.all(color: const Color(0xFFFFC45C), width: 2)), child: const Icon(Icons.smart_toy_rounded, size: 43, color: Color(0xFFFFD36A))),
-            const SizedBox(width: 12),
-            const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('👑 BALU MASS', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: Color(0xFFFFE6A1), letterSpacing: .6)),
-              Text('SMART AI', style: TextStyle(fontSize: 27, height: 1.05, fontWeight: FontWeight.w900, color: Colors.white)),
-              SizedBox(height: 4), Text('Your Personal & Office AI Assistant', style: TextStyle(fontSize: 10.5, color: Color(0xFFF5DDFB))),
-            ])),
-            const Icon(Icons.notifications_active_rounded, color: Color(0xFFFFD45C), size: 25),
-          ]),
-        ),
-        const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), gradient: const LinearGradient(colors: [Color(0xFF6B1E59), Color(0xFF32134F)]), border: Border.all(color: const Color(0xFFFF9D52), width: 1.1)),
-          child: Row(children: [
-            const Icon(Icons.waving_hand_rounded, color: Color(0xFFFFD15D), size: 29), const SizedBox(width: 10),
-            const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('வணக்கம் Boss!', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: Colors.white)),
-              Text('நான் உங்கள் Smart Assistant', style: TextStyle(fontSize: 12, color: Color(0xFFF5DDFB))),
-            ])),
-            const Icon(Icons.graphic_eq_rounded, color: Color(0xFFFF70E8), size: 32), const SizedBox(width: 8),
-            Container(padding: const EdgeInsets.all(9), decoration: BoxDecoration(borderRadius: BorderRadius.circular(13), color: const Color(0xFF281044), border: Border.all(color: const Color(0xFFCF73FF))), child: Column(children: [
-              const Icon(Icons.calendar_month_rounded, color: Colors.white, size: 20), Text(dateText, style: const TextStyle(fontSize: 9, color: Colors.white)),
-            ])),
-          ]),
-        ),
-        const SizedBox(height: 15),
-        Center(child: Column(children: [
-          InkWell(onTap: _listenWhatsAppReply, borderRadius: BorderRadius.circular(70), child: Container(width: 112, height: 112,
-            decoration: BoxDecoration(shape: BoxShape.circle, gradient: const RadialGradient(colors: [Color(0xFF8A27B5), Color(0xFF3B126F), Color(0xFF1B0B3B)]), border: Border.all(color: const Color(0xFFFFC65C), width: 3), boxShadow: [BoxShadow(color: const Color(0xFFFF4DDB).withOpacity(.42), blurRadius: 25, spreadRadius: 3)]),
-            child: const Icon(Icons.mic_rounded, size: 56, color: Colors.white))),
-          const SizedBox(height: 6), const Text('“Hey Balu”', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: Color(0xFFFFD66B))),
-          const Text('என்ன உதவி வேண்டும் ?', style: TextStyle(fontSize: 13, color: Colors.white)),
-          const SizedBox(height: 4), const Text('Mic button • Tap to start voice action', style: TextStyle(fontSize: 10, color: Color(0xFFDABDEB))),
-        ])),
-        const SizedBox(height: 17),
-        GridView.count(crossAxisCount: 3, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: .96, children: [
-          _featureTile('Attendance', 'Roster history', Icons.groups_rounded, 3, accent: const Color(0xFF75DFFF)),
-          _featureTile('Money Manager', 'Loans & balance', Icons.savings_rounded, 1),
-          _featureTile('EMI & Bills', pendingEmi.toString() + ' pending', Icons.event_note_rounded, 2, accent: const Color(0xFFFF80D5)),
-          _featureTile('Reports', 'Monthly overview', Icons.bar_chart_rounded, 1, accent: const Color(0xFF73E5FF)),
-          _featureTile('WhatsApp Alert', 'Voice settings', Icons.chat_rounded, 4, accent: const Color(0xFF62F5A7)),
-          _featureTile('Missed Call', 'Call alerts', Icons.phone_missed_rounded, 4, accent: const Color(0xFFFF83A6)),
-          _featureTile('Reminders', pendingReminders.toString() + ' active', Icons.notifications_active_rounded, 4),
-        ]),
-        const SizedBox(height: 14),
-        Container(padding: const EdgeInsets.all(15), decoration: BoxDecoration(borderRadius: BorderRadius.circular(22), gradient: const LinearGradient(colors: [Color(0xFF5D1B61), Color(0xFF251047)]), border: Border.all(color: const Color(0xFFFF8D7B), width: 1.2)),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text("TODAY'S SUMMARY", style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFFFFD66B), letterSpacing: .7)),
-            const SizedBox(height: 10),
-            Row(children: [
-              Expanded(child: _summaryValue('Money records', data['money']!.length.toString(), Icons.account_balance_wallet_rounded)),
-              Container(width: 1, height: 42, color: Colors.white24),
-              Expanded(child: _summaryValue('EMI pending', pendingEmi.toString(), Icons.event_busy_rounded)),
-              Container(width: 1, height: 42, color: Colors.white24),
-              Expanded(child: _summaryValue('Reminders', pendingReminders.toString(), Icons.notifications_active_rounded)),
-            ]),
-          ]),
-        ),
-        const SizedBox(height: 10),
-        Container(padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12), decoration: BoxDecoration(borderRadius: BorderRadius.circular(17), color: const Color(0xFF21103D), border: Border.all(color: const Color(0xFFB95CEB))),
-          child: Row(children: [
-            const Icon(Icons.shield_moon_rounded, color: Color(0xFF65F0A5)), const SizedBox(width: 9),
-            const Expanded(child: Text('Smart Alerts & Voice Controls', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12))),
-            TextButton(onPressed: () => setState(() => tab = 4), child: const Text('OPEN')),
-          ]),
-        ),
-      ]),
-    );
+    final now = _now;
+    final dateText = now.day.toString().padLeft(2,'0')+'/'+now.month.toString().padLeft(2,'0')+'/'+now.year.toString();
+    final timeText = now.hour.toString().padLeft(2,'0')+':'+now.minute.toString().padLeft(2,'0')+':'+now.second.toString().padLeft(2,'0');
+    final pendingEmi = data['emi']!.where((e)=>e['paid']!=true).toList()..sort((a,b)=>(DateTime.tryParse(a['due']??'')??DateTime(2100)).compareTo(DateTime.tryParse(b['due']??'')??DateTime(2100)));
+    final pendingReminders = data['reminders']!.where((e)=>e['done']!=true).toList()..sort((a,b)=>(DateTime.tryParse(a['date']??'')??DateTime(2100)).compareTo(DateTime.tryParse(b['date']??'')??DateTime(2100)));
+    return Container(decoration:const BoxDecoration(gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF061C2B),Color(0xFF101B36),Color(0xFF251044)])),child:ListView(padding:const EdgeInsets.fromLTRB(15,12,15,24),children:[
+      Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(borderRadius:BorderRadius.circular(25),gradient:const LinearGradient(colors:[Color(0xCC123B55),Color(0xCC24113F)]),border:Border.all(color:Colors.white24),boxShadow:[BoxShadow(color:Colors.cyan.withOpacity(.14),blurRadius:22)]),child:Row(children:[
+        InkWell(onTap:_chooseProfile,borderRadius:BorderRadius.circular(40),child:Container(width:66,height:66,decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:const Color(0xFF72E7FF),width:2),color:const Color(0xFF243C58)),child:ClipOval(child:_profilePath!=null&&File(_profilePath!).existsSync()?Image.file(File(_profilePath!),fit:BoxFit.cover):const Icon(Icons.add_a_photo_rounded,color:Colors.white,size:28)))),
+        const SizedBox(width:12),const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('BALU SMART AI',style:TextStyle(fontSize:21,fontWeight:FontWeight.w900,color:Colors.white)),Text('Personal & Office Assistant',style:TextStyle(fontSize:11,color:Color(0xFFD9F5FF))),Text('Profile photo • Tap image to change',style:TextStyle(fontSize:9,color:Color(0xFF9FC8D8)))])),const Icon(Icons.train_rounded,color:Color(0xFF7DEBFF),size:32)])),
+      const SizedBox(height:12),
+      Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(borderRadius:BorderRadius.circular(20),color:const Color(0x883B315F),border:Border.all(color:Colors.white24)),child:Row(children:[const Icon(Icons.wb_sunny_rounded,color:Color(0xFFFFD36A),size:27),const SizedBox(width:10),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('வணக்கம் Boss!',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900,color:Colors.white)),Text(dateText,style:const TextStyle(color:Colors.white70,fontSize:12))])),Text(timeText,style:const TextStyle(fontSize:20,fontWeight:FontWeight.w900,color:Color(0xFF9CF2FF)))])),
+      const SizedBox(height:14),Row(children:[Expanded(child:_stat('Upcoming EMI',pendingEmi.isEmpty?'None':pendingEmi.first['name'],Icons.event_note_rounded)),const SizedBox(width:8),Expanded(child:_stat('Next Reminder',pendingReminders.isEmpty?'None':pendingReminders.first['title'],Icons.notifications_active_rounded))]),
+      const SizedBox(height:12),GridView.count(crossAxisCount:3,shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),mainAxisSpacing:10,crossAxisSpacing:10,childAspectRatio:.96,children:[
+        _featureTile('Money Manager','Loans & balance',Icons.savings_rounded,1),_featureTile('EMI & Bills','Due dates',Icons.event_note_rounded,2,accent:const Color(0xFFFF80D5)),_featureTile('Reports','Monthly overview',Icons.bar_chart_rounded,1,accent:const Color(0xFF73E5FF)),_featureTile('WhatsApp Alert','Voice settings',Icons.chat_rounded,4,accent:const Color(0xFF62F5A7)),_featureTile('Missed Call','Call alerts',Icons.phone_missed_rounded,4,accent:const Color(0xFFFF83A6)),_featureTile('Reminders',pendingReminders.length.toString()+' active',Icons.notifications_active_rounded,4)]),
+      const SizedBox(height:12),Container(padding:const EdgeInsets.all(15),decoration:BoxDecoration(borderRadius:BorderRadius.circular(20),gradient:const LinearGradient(colors:[Color(0xAA153E56),Color(0xAA30164A)]),border:Border.all(color:Colors.white24)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text("TODAY'S SUMMARY",style:TextStyle(fontWeight:FontWeight.w900,color:Color(0xFF9CF2FF),letterSpacing:.7)),const SizedBox(height:10),Row(children:[Expanded(child:_summaryValue('Money records',data['money']!.length.toString(),Icons.account_balance_wallet_rounded)),Expanded(child:_summaryValue('EMI pending',pendingEmi.length.toString(),Icons.event_busy_rounded)),Expanded(child:_summaryValue('Reminders',pendingReminders.length.toString(),Icons.notifications_active_rounded))])])),
+      const SizedBox(height:10),Container(padding:const EdgeInsets.all(13),decoration:BoxDecoration(borderRadius:BorderRadius.circular(17),color:const Color(0x8830214B),border:Border.all(color:Colors.white24)),child:Row(children:[const Icon(Icons.shield_moon_rounded,color:Color(0xFF65F0A5)),const SizedBox(width:9),const Expanded(child:Text('Smart Alerts & Voice Controls',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w700,fontSize:12))),TextButton(onPressed:()=>setState(()=>tab=4),child:const Text('OPEN'))]))
+    ]));
   }
 
   Widget _summaryValue(String label, String value, IconData icon) => Padding(
