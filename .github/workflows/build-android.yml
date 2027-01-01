@@ -59,6 +59,17 @@ jobs:
           import io.flutter.embedding.engine.FlutterEngine
           import io.flutter.plugin.common.MethodChannel
           class MainActivity : FlutterActivity() {
+              // Rebind the notification listener after returning from Android's
+              // Notification Access screen or after Android temporarily disconnects it.
+              override fun onResume() {
+                  super.onResume()
+                  val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_NOTIFICATION_LISTENERS).orEmpty()
+                  val thisComponent = android.content.ComponentName(this, BaluNotificationListener::class.java)
+                  val allowed = enabled.split(':').any { android.content.ComponentName.unflattenFromString(it) == thisComponent }
+                  if (allowed) {
+                      try { android.service.notification.NotificationListenerService.requestRebind(thisComponent) } catch (_: Exception) { }
+                  }
+              }
               private val channel = "com.balumass.smart/alerts"
               private var recognizer: SpeechRecognizer? = null
               private var voiceResult: MethodChannel.Result? = null
