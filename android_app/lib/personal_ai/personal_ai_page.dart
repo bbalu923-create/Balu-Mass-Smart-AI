@@ -65,6 +65,123 @@ class _PersonalAiPageState extends State<PersonalAiPage> {
     return '₹${amount.toStringAsFixed(2)}';
   }
 
+  Future<void> _importMessage() async {
+    final message = TextEditingController();
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Paste bill reminder'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: TextField(
+            controller: message,
+            minLines: 4,
+            maxLines: 8,
+            decoration: const InputDecoration(
+              hintText: 'Paste EB / bank / card SMS or email text here',
+              border: OutlineInputBorder(),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              final raw = message.text.trim();
+              if (raw.isEmpty) return;
+              final amountMatch = RegExp(
+                r'(?:₹|Rs\\.?\\s*|INR\\s*)([0-9,]+(?:\\.[0-9]{1,2})?)',
+                caseSensitive: false,
+              ).firstMatch(raw);
+              final dateMatch = RegExp(
+                r'\\b([0-3]?\\d)[/-]([01]?\\d)[/-](20\\d{2})\\b',
+              ).firstMatch(raw);
+              final amount = amountMatch == null
+                  ? null
+                  : double.tryParse(amountMatch.group(1)!.replaceAll(',', ''));
+              DateTime? dueDate;
+              if (dateMatch != null) {
+                dueDate = DateTime(
+                  int.parse(dateMatch.group(3)!),
+                  int.parse(dateMatch.group(2)!),
+                  int.parse(dateMatch.group(1)!),
+                );
+                if (dueDate.month != int.parse(dateMatch.group(2)!) ||
+                    dueDate.day != int.parse(dateMatch.group(1)!)) {
+                  dueDate = null;
+                }
+              }
+              final lower = raw.toLowerCase();
+              final category = lower.contains('electricity') ||
+                      lower.contains('tneb') || lower.contains('eb bill')
+                  ? 'Electricity'
+                  : lower.contains('credit card') || lower.contains('card payment')
+                      ? 'Credit Card'
+                      : lower.contains('emi') || lower.contains('loan')
+                          ? 'Loan / EMI'
+                          : lower.contains('recharge')
+                              ? 'Mobile Recharge'
+                              : lower.contains('broadband') || lower.contains('dth')
+                                  ? 'Internet / DTH'
+                                  : 'Other';
+              final provider = raw.split(RegExp(r'[\\n\\r]'))
+                  .map((line) => line.trim())
+                  .firstWhere((line) => line.isNotEmpty, orElse: () => 'Imported bill');
+              if (amount == null || dueDate == null) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Amount or due date not found. Please add the bill manually.'),
+                  ),
+                );
+                return;
+              }
+              final confirmed = await showDialog<bool>(
+                context: dialogContext,
+                builder: (previewContext) => AlertDialog(
+                  title: const Text('Confirm detected details'),
+                  content: Text(
+                    'Provider: $provider\\nCategory: $category\\nAmount: ₹${amount.toStringAsFixed(2)}\\nDue date: ${_dateText(dueDate!)}\\n\\nPlease verify before saving.',
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(previewContext, false),
+                      child: const Text('Cancel'),
+                    ),
+                    FilledButton(
+                      onPressed: () => Navigator.pop(previewContext, true),
+                      child: const Text('Save bill'),
+                    ),
+                  ],
+                ),
+              );
+              if (confirmed == true) {
+                _bills.add({
+                  'id': DateTime.now().microsecondsSinceEpoch.toString(),
+                  'category': category,
+                  'name': provider.length > 60 ? provider.substring(0, 60) : provider,
+                  'amount': amount,
+                  'frequency': 'One time',
+                  'source': 'User-shared message',
+                  'dueDate': dueDate!.toIso8601String(),
+                  'note': 'Imported from pasted text. Please verify details.',
+                  'paid': false,
+                  'lastUpdated': DateTime.now().toIso8601String(),
+                });
+                await _saveBills();
+                if (dialogContext.mounted) Navigator.pop(dialogContext);
+              }
+            },
+            child: const Text('Detect details'),
+          ),
+        ],
+      ),
+    );
+    message.dispose();
+  }
+
   Future<void> _addBill() async {
     final name = TextEditingController();
     final amount = TextEditingController();
@@ -216,6 +333,11 @@ class _PersonalAiPageState extends State<PersonalAiPage> {
         title: const Text('Balu Personal AI'),
         actions: [
           IconButton(
+            tooltip: 'Paste reminder text',
+            onPressed: _importMessage,
+            icon: const Icon(Icons.document_scanner_outlined),
+          ),
+          IconButton(
             tooltip: 'Add bill',
             onPressed: _addBill,
             icon: const Icon(Icons.add_circle_outline),
@@ -238,7 +360,7 @@ class _PersonalAiPageState extends State<PersonalAiPage> {
                 ),
                 const SizedBox(height: 5),
                 const Text(
-                  'இப்போது manual / user-shared தகவல்கள் மட்டும். GPay, Gmail அல்லது SMS auto-reading இன்னும் இணைக்கப்படவில்லை.',
+                  'SMS / email reminder text-ஐ paste செய்து amount, due date கண்டறியலாம். Save செய்வதற்கு முன் verify செய்யவும். GPay / Gmail auto-reading இல்லை.',
                   style: TextStyle(color: Colors.white70, fontSize: 12),
                 ),
                 const SizedBox(height: 14),
