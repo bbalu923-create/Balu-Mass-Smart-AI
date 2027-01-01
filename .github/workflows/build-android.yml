@@ -612,7 +612,71 @@ jobs:
                       editor.putLong("last_cleanup_run", now).apply()
                   }
                   val isWhatsApp = pkg == "com.whatsapp" || pkg == "com.whatsapp.w4b"
-                  if (!isWhatsApp) return
+                  if (!isWhatsApp) {
+                      // Independent, opt-in bill detection from visible Android notifications.
+                      // Only save messages that contain a bill/payment cue plus an amount and due date.
+                      val billText = (title + " " + body).take(4000)
+                      val billLower = billText.lowercase(Locale.ROOT)
+                      val billCue = listOf(
+                          "bill due", "payment due", "due date", "last date", "pay before",
+                          "electricity bill", "eb bill", "tneb", "credit card", "emi due",
+                          "loan emi", "recharge due", "broadband bill", "dth recharge"
+                      ).any { billLower.contains(it) }
+                      val amountMatch = Regex(
+                          "(?i)(?:₹|rs\\.?\\s*|inr\\s*)([0-9,]+(?:\\.[0-9]{1,2})?)"
+                      ).find(billText)
+                      val dateMatch = Regex(
+                          "\\b([0-3]?\\d)[/-]([01]?\\d)[/-](20\\d{2})\\b"
+                      ).find(billText)
+                      if (billCue && amountMatch != null && dateMatch != null) {
+                          val amount = amountMatch.groupValues[1].replace(",", "").toDoubleOrNull()
+                          val day = dateMatch.groupValues[1].toIntOrNull()
+                          val month = dateMatch.groupValues[2].toIntOrNull()
+                          val year = dateMatch.groupValues[3].toIntOrNull()
+                          if (amount != null && amount > 0 && day != null && month != null && year != null) {
+                              val due = java.util.Calendar.getInstance().apply {
+                                  clear()
+                                  set(year, month - 1, day, 12, 0, 0)
+                              }
+                              if (due.get(java.util.Calendar.MONTH) == month - 1 &&
+                                  due.get(java.util.Calendar.DAY_OF_MONTH) == day) {
+                                  val category = when {
+                                      billLower.contains("electricity") || billLower.contains("eb bill") || billLower.contains("tneb") -> "Electricity"
+                                      billLower.contains("credit card") -> "Credit Card"
+                                      billLower.contains("emi") || billLower.contains("loan") -> "Loan / EMI"
+                                      billLower.contains("recharge") -> "Mobile Recharge"
+                                      billLower.contains("broadband") || billLower.contains("dth") -> "Internet / DTH"
+                                      else -> "Other"
+                                  }
+                                  val sourceId = (pkg + "|" + title + "|" + amount + "|" + due.timeInMillis).hashCode().toString()
+                                  val personalPrefs = getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
+                                  val storageKey = "flutter.balu_personal_ai_bills_v1"
+                                  val oldBills = try { JSONArray(personalPrefs.getString(storageKey, "[]")) } catch (_: Exception) { JSONArray() }
+                                  val exists = (0 until oldBills.length()).any {
+                                      oldBills.optJSONObject(it)?.optString("sourceId") == sourceId
+                                  }
+                                  if (!exists) {
+                                      val bill = JSONObject()
+                                          .put("id", "notification_" + sourceId)
+                                          .put("sourceId", sourceId)
+                                          .put("category", category)
+                                          .put("name", title.ifBlank { "Detected bill" }.take(60))
+                                          .put("amount", amount)
+                                          .put("frequency", "One time")
+                                          .put("source", "Automatic notification detection")
+                                          .put("dueDate", java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).format(due.time))
+                                          .put("note", "Detected from a visible notification. Please verify the details.")
+                                          .put("paid", false)
+                                          .put("lastUpdated", System.currentTimeMillis())
+                                      val updated = JSONArray().put(bill)
+                                      for (i in 0 until oldBills.length()) updated.put(oldBills.getJSONObject(i))
+                                      personalPrefs.edit().putString(storageKey, updated.toString()).apply()
+                                  }
+                              }
+                          }
+                      }
+                      return
+                  }
                   val kind = "WhatsApp"
                   val speechTitle = cleanForSpeech(title)
                   val speechBody = cleanForSpeech(body)
