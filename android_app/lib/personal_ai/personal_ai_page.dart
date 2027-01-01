@@ -93,11 +93,11 @@ class _PersonalAiPageState extends State<PersonalAiPage> {
               final raw = message.text.trim();
               if (raw.isEmpty) return;
               final amountMatch = RegExp(
-                r'(?:₹|Rs\\.?\\s*|INR\\s*)([0-9,]+(?:\\.[0-9]{1,2})?)',
+                r'(?:₹|Rs\.?\s*|INR\s*)([0-9,]+(?:\.[0-9]{1,2})?)',
                 caseSensitive: false,
               ).firstMatch(raw);
               final dateMatch = RegExp(
-                r'\\b([0-3]?\\d)[/-]([01]?\\d)[/-](20\\d{2})\\b',
+                r'\b([0-3]?\d)[/-]([01]?\d)[/-](20\d{2})\b',
               ).firstMatch(raw);
               final amount = amountMatch == null
                   ? null
@@ -127,7 +127,7 @@ class _PersonalAiPageState extends State<PersonalAiPage> {
                               : lower.contains('broadband') || lower.contains('dth')
                                   ? 'Internet / DTH'
                                   : 'Other';
-              final provider = raw.split(RegExp(r'[\\n\\r]'))
+              final provider = raw.split(RegExp(r'[\n\r]'))
                   .map((line) => line.trim())
                   .firstWhere((line) => line.isNotEmpty, orElse: () => 'Imported bill');
               if (amount == null || dueDate == null) {
@@ -143,7 +143,7 @@ class _PersonalAiPageState extends State<PersonalAiPage> {
                 builder: (previewContext) => AlertDialog(
                   title: const Text('Confirm detected details'),
                   content: Text(
-                    'Provider: $provider\\nCategory: $category\\nAmount: ₹${amount.toStringAsFixed(2)}\\nDue date: ${_dateText(dueDate!)}\\n\\nPlease verify before saving.',
+                    'Provider: $provider\\nCategory: $category\\nAmount: ₹${amount.toStringAsFixed(2)}\nDue date: ${_dateText(dueDate!)}\n\nPlease verify before saving.',
                   ),
                   actions: [
                     TextButton(
