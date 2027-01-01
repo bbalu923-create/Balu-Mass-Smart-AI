@@ -671,6 +671,37 @@ jobs:
                                       val updated = JSONArray().put(bill)
                                       for (i in 0 until oldBills.length()) updated.put(oldBills.getJSONObject(i))
                                       personalPrefs.edit().putString(storageKey, updated.toString()).apply()
+                                      // Schedule Tamil voice-only reminders 10, 5 and 3 days before due date.
+                                      val alarm = getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+                                      for (daysBefore in listOf(10, 5, 3)) {
+                                          val reminderTime = java.util.Calendar.getInstance().apply {
+                                              timeInMillis = due.timeInMillis
+                                              add(java.util.Calendar.DAY_OF_YEAR, -daysBefore)
+                                              set(java.util.Calendar.HOUR_OF_DAY, 9)
+                                              set(java.util.Calendar.MINUTE, 0)
+                                              set(java.util.Calendar.SECOND, 0)
+                                              set(java.util.Calendar.MILLISECOND, 0)
+                                          }.timeInMillis
+                                          if (reminderTime > System.currentTimeMillis()) {
+                                              val requestId = ("personal|" + sourceId + "|" + daysBefore).hashCode() and 0x7fffffff
+                                              val alarmIntent = Intent(this, EmiDueReceiver::class.java).apply {
+                                                  putExtra("name", title.ifBlank { "Bill" }.take(60))
+                                                  putExtra("days", daysBefore)
+                                                  putExtra("id", requestId)
+                                                  putExtra("amount", amount.toString())
+                                                  putExtra("personalBill", true)
+                                              }
+                                              val pendingIntent = android.app.PendingIntent.getBroadcast(
+                                                  this, requestId, alarmIntent,
+                                                  android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+                                              )
+                                              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarm.canScheduleExactAlarms()) {
+                                                  alarm.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, reminderTime, pendingIntent)
+                                              } else {
+                                                  alarm.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, reminderTime, pendingIntent)
+                                              }
+                                          }
+                                      }
                                   }
                               }
                           }
@@ -805,14 +836,19 @@ jobs:
                   val name = intent.getStringExtra("name") ?: "EMI"
                   val days = intent.getIntExtra("days", 0)
                   val id = intent.getIntExtra("id", System.currentTimeMillis().toInt())
-                  val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                  val channel = "balu_emi_due_alerts"
-                  if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(NotificationChannel(channel, "EMI and bill due reminders", NotificationManager.IMPORTANCE_HIGH))
-                  val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, channel) else Notification.Builder(context)
+                  val personalBill = intent.getBooleanExtra("personalBill", false)
                   val whenText = if (days == 0) "இன்று" else "$days நாட்களில்"
-                  builder.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("Balu EMI Reminder").setContentText("$name • Due $whenText").setAutoCancel(true)
-                  manager.notify(id, builder.build())
-                  val spokenText = "Boss, $name கட்டணம் செலுத்த வேண்டிய தேதி $whenText உள்ளது."
+                  if (!personalBill) {
+                      val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                      val channel = "balu_emi_due_alerts"
+                      if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(NotificationChannel(channel, "EMI and bill due reminders", NotificationManager.IMPORTANCE_HIGH))
+                      val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, channel) else Notification.Builder(context)
+                      builder.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("Balu EMI Reminder").setContentText("$name • Due $whenText").setAutoCancel(true)
+                      manager.notify(id, builder.build())
+                  }
+                  val amount = intent.getStringExtra("amount").orEmpty()
+                  val amountText = if (amount.isBlank()) "" else " தொகை $amount ரூபாய்."
+                  val spokenText = if (personalBill) "Boss, $name கட்டணம் செலுத்த வேண்டிய தேதி $whenText உள்ளது.$amountText" else "Boss, $name கட்டணம் செலுத்த வேண்டிய தேதி $whenText உள்ளது."
                   val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
                   val finished = java.util.concurrent.atomic.AtomicBoolean(false)
                   var speaker: TextToSpeech? = null
