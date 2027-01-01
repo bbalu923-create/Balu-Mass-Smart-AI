@@ -302,7 +302,6 @@ class _PersonalAiPageState extends State<PersonalAiPage> {
                           PopupMenuItem(value: 'delete', child: Text('Delete')),
                         ],
                       ),
-                      isThreeLine: true,
                     ),
                   );
                 }),
