@@ -63,7 +63,7 @@ jobs:
               // Notification Access screen or after Android temporarily disconnects it.
               override fun onResume() {
                   super.onResume()
-                  val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_NOTIFICATION_LISTENERS).orEmpty()
+                  val enabled = Settings.Secure.getString(contentResolver, "enabled_notification_listeners").orEmpty()
                   val thisComponent = android.content.ComponentName(this, BaluNotificationListener::class.java)
                   val allowed = enabled.split(':').any { android.content.ComponentName.unflattenFromString(it) == thisComponent }
                   if (allowed) {
