@@ -903,13 +903,13 @@ jobs:
                   Thread {
                       try {
                           val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+                          val now = System.currentTimeMillis()
                           val raw = prefs.getString("flutter.balu_smart_data_v2", null)
                               ?: prefs.getString("flutter.balu_smart_data", null)
                           if (!raw.isNullOrBlank()) {
                               val root = JSONObject(raw)
                               val items = root.optJSONArray("emi")
                               val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-                              val now = System.currentTimeMillis()
                               if (items != null) {
                                   for (i in 0 until items.length()) {
                                       val item = items.optJSONObject(i) ?: continue
