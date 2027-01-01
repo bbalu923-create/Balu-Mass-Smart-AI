@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:image_picker/image_picker.dart';
+import 'personal_ai/personal_ai_page.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -333,7 +334,7 @@ class _MainPageState extends State<MainPage> {
 
   @override
   Widget build(BuildContext context) {
-    final pages=[_home(),_money(),_emi(),_office(),_alerts()];
+    final pages=[_home(),_money(),_emi(),_office(),_alerts(),const PersonalAiPage()];
     return Scaffold(
       appBar:AppBar(title:const Text('✦ Balu Smart AI'),actions:[PopupMenuButton<String>(onSelected:(v)=>v=='backup'?_backup():_restore(),itemBuilder:(_)=>const [PopupMenuItem(value:'backup',child:Text('Backup – Copy JSON')),PopupMenuItem(value:'restore',child:Text('Restore JSON'))])]),
       body:loading?const Center(child:CircularProgressIndicator()):pages[tab],
@@ -347,6 +348,7 @@ class _MainPageState extends State<MainPage> {
         NavigationDestination(icon:Icon(Icons.calendar_month),label:'EMI'),
         NavigationDestination(icon:Icon(Icons.business),label:'Office'),
         NavigationDestination(icon:Icon(Icons.notifications),label:'Alerts'),
+        NavigationDestination(icon:Icon(Icons.psychology_alt_rounded),label:'Personal AI'),
       ]),
     );
   }
@@ -469,6 +471,7 @@ class _MainPageState extends State<MainPage> {
           _model2Tile('Settings','Preferences',Icons.settings_rounded,4,const Color(0xFF7DEBFF)),
           _model2Tile('Alerts','WhatsApp & Calls',Icons.notifications_active_rounded,4,const Color(0xFFFFB65C)),
           _model2Tile('More','Office & Roster',Icons.apps_rounded,3,const Color(0xFFB7A0FF)),
+          _model2Tile('Personal AI','Bills & due dates',Icons.psychology_alt_rounded,5,const Color(0xFF80DEEA)),
         ]),
       ]),
     ]);
