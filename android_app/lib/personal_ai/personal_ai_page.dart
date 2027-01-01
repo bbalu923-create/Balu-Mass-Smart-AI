@@ -360,7 +360,7 @@ class _PersonalAiPageState extends State<PersonalAiPage> {
                 ),
                 const SizedBox(height: 5),
                 const Text(
-                  'SMS / email reminder text-ஐ paste செய்து amount, due date கண்டறியலாம். Save செய்வதற்கு முன் verify செய்யவும். GPay / Gmail auto-reading இல்லை.',
+                  'Supported apps-ல் notification வந்தால் bill amount மற்றும் due date தானாகக் கண்டறிய முயற்சிக்கும். Notification preview-ல் தகவல் இல்லையெனில் கண்டறிய முடியாது. GPay / Gmail inbox direct access இல்லை.',
                   style: TextStyle(color: Colors.white70, fontSize: 12),
                 ),
                 const SizedBox(height: 14),
